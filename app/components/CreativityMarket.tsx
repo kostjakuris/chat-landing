@@ -1,0 +1,202 @@
+'use client'
+
+import { useRef, useState, type CSSProperties } from 'react'
+import Image, { type StaticImageData } from 'next/image'
+import { animate, motion, useMotionValue, useTransform } from 'motion/react'
+import { Swiper, SwiperSlide } from 'swiper/react'
+import type { Swiper as SwiperInstance } from 'swiper'
+import 'swiper/css'
+import WordsReveal, { type RevealLine } from '@/app/components/WordsReveal'
+import ArrowIcon from '@/app/components/ArrowIcon'
+import { CTA_REVEAL_OFFSET, ctaRevealTransition } from '@/app/components/CtaButtons'
+import { instantTransition } from '@/app/components/transitions'
+import { useReveal } from '@/app/components/useReveal'
+import cardImage from '@/public/card.jpg'
+import slide1 from '@/public/class/slide-1.jpg'
+import slide2 from '@/public/class/slide-2.jpg'
+import slide3 from '@/public/class/slide-3.jpg'
+import slide4 from '@/public/class/slide-4.jpg'
+
+// ---------- Текст ----------
+
+const ACCENT = '#c21fe6'
+
+const EYEBROW_LINES: RevealLine[] = [[{ text: 'Get more' }, { text: 'closer', className: 'text-(--accent)' }]]
+const TITLE_LINES: RevealLine[] = ['Marketplace', 'for Creativity']
+// Каждая строка описания — отдельный <p>
+const DESCRIPTION_LINES: RevealLine[] = [
+   'In the realm of Artnesia, creativity',
+   'knows no bounds, eternal marketplace',
+   'celebrates the timeless nature of art.',
+]
+
+const REVEAL_OFFSET = '1.3em'
+const REVEAL_DURATION = 1.2
+const EYEBROW_DELAY = 0.1
+const EYEBROW_STAGGER = 0.04
+const TITLE_STAGGER = 0.05
+const DESCRIPTION_STAGGER = 0.02
+// Каждый следующий блок стартует, когда предыдущий выпустил последнее слово
+const TITLE_DELAY = EYEBROW_DELAY + 3 * EYEBROW_STAGGER
+const DESCRIPTION_DELAY = TITLE_DELAY + 3 * TITLE_STAGGER
+// Кнопка View All и слайдер появляются вместе с описанием
+const CONTENT_DELAY = DESCRIPTION_DELAY
+// Полоса прогресса заполняется слева направо до текущей позиции ползунка, пока слайдер поднимается
+const BAR_FILL_DELAY = CONTENT_DELAY + 0.3
+const BAR_FILL_DURATION = 1.2
+const BAR_FILL_EASE = [0.25, 1, 0.5, 1] as const
+
+// ---------- Слайдер ----------
+
+const SLIDES: { image: StaticImageData; title: string }[] = [
+   { image: slide1, title: 'Artnesia Gap' },
+   { image: slide2, title: 'Immortalise Works' },
+   { image: slide3, title: 'Creativity Class' },
+   { image: slide4, title: 'Celebrates Party' },
+   { image: cardImage, title: 'Timeless Canvas' },
+   { image: slide2, title: 'Colour Stories' },
+   { image: slide3, title: 'Studio Nights' },
+   { image: slide1, title: 'Open Gallery' },
+]
+
+// Совпадает с кривой Swiper по умолчанию (CSS ease), чтобы полоса прогресса ехала синхронно со слайдами
+const SWIPER_EASE = [0.25, 0.1, 0.25, 1] as const
+const SLIDE_SPEED = 600
+// Ширина слайда до инициализации Swiper — его же формула от --per-view. Инлайном, потому что свой width: 100%
+// из swiper/css не в слое и перебил бы класс Tailwind
+const SLIDE_STYLE: CSSProperties = { width: 'calc((100% - (var(--per-view) - 1) * 12px) / var(--per-view))' }
+
+const navButton =
+   'flex p-2.5 cursor-pointer items-center justify-center rounded-full bg-black/5 text-custom-black' +
+   ' transition-[scale,opacity,background-color] duration-300 ease-out' +
+   ' hover:scale-105 hover:bg-black/10 disabled:cursor-default disabled:opacity-40 disabled:hover:scale-100 disabled:hover:bg-black/5'
+
+export default function CreativityMarket() {
+   const textRef = useRef<HTMLDivElement>(null)
+   const sliderRef = useRef<HTMLDivElement>(null)
+   const textReveal = useReveal(textRef, { amount: 0.6 })
+   // После перезагрузки браузер восстанавливает скролл, и заголовок может оказаться выше вьюпорта,
+   // а слайдер — уже на экране. Поэтому запускаем появление и по видимости самого слайдера
+   const sliderReveal = useReveal(sliderRef, { amount: 0.3 })
+   const isRevealed = textReveal.isInView || sliderReveal.isInView
+   // Если первая из двух частей пришла снизу, анимация уже идёт: вторая, пришедшая сверху, её не перезапускает и не обрывает
+   // (цель анимации та же). Поэтому достаточно, чтобы сверху пришла хотя бы одна
+   const isInstant = textReveal.isInstant || sliderReveal.isInstant
+   const reveal = { play: isRevealed, instant: isInstant, offset: REVEAL_OFFSET, duration: REVEAL_DURATION }
+   const contentReveal = {
+      initial: { opacity: 0, y: CTA_REVEAL_OFFSET },
+      animate: isRevealed ? { opacity: 1, y: 0 } : undefined,
+      transition: isInstant ? instantTransition : ctaRevealTransition(CONTENT_DELAY),
+   }
+
+   const [swiper, setSwiper] = useState<SwiperInstance | null>(null)
+
+   // Полоса прогресса работает как скроллбар: ширина ползунка — видимая доля ленты,
+   // сдвиг — прогресс пролистывания. Двигается через transform, без анимации width
+   const thumbFraction = useMotionValue(1)
+   const progress = useMotionValue(0)
+   const thumbWidth = useTransform(thumbFraction, (fraction) => `${fraction * 100}%`)
+   // translateX в процентах от ширины самого ползунка: в конце он упирается в правый край трека
+   const thumbX = useTransform(() => `${progress.get() * (1 / thumbFraction.get() - 1) * 100}%`)
+   // Длительность текущего перехода Swiper: 0 при перетаскивании, SLIDE_SPEED при клике по стрелкам
+   const transitionMs = useRef(0)
+
+   const measure = (instance: SwiperInstance) => {
+      thumbFraction.set(instance.virtualSize > 0 ? Math.min(1, instance.size / instance.virtualSize) : 1)
+   }
+
+   return (
+      <section
+         aria-labelledby="creativity-market-title"
+         className="mb-40 grid px-section gap-x-8 gap-y-6 text-custom-black grid-cols-[minmax(0,1fr)_minmax(0,3fr)] [grid-template-areas:'head_head'_'desc_slider'_'nav_bar']"
+         style={{ '--accent': ACCENT } as CSSProperties}
+      >
+         <div ref={textRef} className="flex flex-wrap items-end justify-between gap-6 [grid-area:head]">
+            <div>
+               <p className="mb-4 text-xs font-semibold tracking-[0.2em] uppercase">
+                  <WordsReveal lineAs={'none'} lines={EYEBROW_LINES} delay={EYEBROW_DELAY} stagger={EYEBROW_STAGGER} {...reveal} />
+               </p>
+               <h2 id="creativity-market-title" className="flex flex-col text-[clamp(44px,6vw,80px)] leading-[105%] font-medium tracking-tighter">
+                  <WordsReveal lines={TITLE_LINES} delay={TITLE_DELAY} stagger={TITLE_STAGGER} {...reveal} />
+               </h2>
+            </div>
+            <motion.button
+               type="button"
+               className="cursor-pointer rounded-full bg-(--accent) px-8 py-2.5 text-xs font-semibold text-white transition-[scale] duration-300 ease-out will-change-transform hover:scale-105"
+               {...contentReveal}
+            >
+               View All
+            </motion.button>
+         </div>
+
+         <div className="text-sm leading-snug [grid-area:desc]">
+            <WordsReveal lines={DESCRIPTION_LINES} lineAs="p" delay={DESCRIPTION_DELAY} stagger={DESCRIPTION_STAGGER} {...reveal} />
+         </div>
+
+         <motion.div ref={sliderRef} className="min-w-0 will-change-transform [grid-area:slider]" {...contentReveal}>
+            {/* До инициализации Swiper слайды тянулись на всю ширину, и блок после загрузки резко становился ниже.
+                --per-view и mr-3 повторяют slidesPerView и spaceBetween, ширина слайда — в SLIDE_STYLE,
+                поэтому слайды сразу стоят как после инициализации. Потом Swiper задаёт те же значения инлайном */}
+            <Swiper
+               className="[--per-view:1.3] sm:[--per-view:2.3] lg:[--per-view:3] xl:[--per-view:4]"
+               rewind
+               speed={SLIDE_SPEED}
+               slidesPerView={1.3}
+               spaceBetween={12}
+               breakpoints={{ 640: { slidesPerView: 2.3 }, 1024: { slidesPerView: 3 }, 1280: { slidesPerView: 4 } }}
+               onSwiper={(instance) => {
+                  setSwiper(instance)
+                  measure(instance)
+               }}
+               onResize={measure}
+               onBreakpoint={measure}
+               onSetTransition={(_, duration) => {
+                  transitionMs.current = duration
+               }}
+               onProgress={(instance, value) => {
+                  if (transitionMs.current > 0) animate(progress, value, { duration: transitionMs.current / 1000, ease: SWIPER_EASE })
+                  else progress.set(value)
+               }}
+            >
+               {SLIDES.map(({ image, title }, index) => (
+                  <SwiperSlide key={index} className="mr-3" style={SLIDE_STYLE}>
+                     <div className="flex flex-col gap-3">
+                        <div className="relative aspect-square overflow-hidden rounded-2xl">
+                           <Image
+                              src={image}
+                              alt=""
+                              fill
+                              sizes="(min-width: 1280px) 25vw, (min-width: 640px) 40vw, 75vw"
+                              placeholder="blur"
+                              className="object-cover"
+                           />
+                        </div>
+                        <h3 className="px-1 text-sm font-medium tracking-tight">{title}</h3>
+                     </div>
+                  </SwiperSlide>
+               ))}
+            </Swiper>
+         </motion.div>
+
+         <div aria-hidden className="h-0.5 self-center overflow-hidden rounded-full bg-black/5 [grid-area:bar]">
+            {/* scaleX от левого края ползунка: при прогрессе 0 он стоит у начала трека, поэтому полоса растёт слева направо */}
+            <motion.div
+               className="h-full origin-left rounded-full bg-custom-black"
+               style={{ width: thumbWidth, x: thumbX }}
+               initial={{ scaleX: 0 }}
+               animate={isRevealed ? { scaleX: 1 } : undefined}
+               transition={isInstant ? instantTransition : { duration: BAR_FILL_DURATION, ease: BAR_FILL_EASE, delay: BAR_FILL_DELAY }}
+            />
+         </div>
+
+         <div className="flex gap-2 [grid-area:nav]">
+            <button type="button" aria-label="Previous slide" onClick={() => swiper?.slidePrev()} className={navButton}>
+               <ArrowIcon direction="prev" />
+            </button>
+            <button type="button" aria-label="Next slide" onClick={() => swiper?.slideNext()} className={navButton}>
+               <ArrowIcon direction="next" />
+            </button>
+         </div>
+      </section>
+   )
+}
