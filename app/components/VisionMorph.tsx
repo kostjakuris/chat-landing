@@ -34,12 +34,11 @@ const MORPH_SPAN = 1 - (LADDER_SLOTS_COUNT - 1) * MORPH_STAGGER
 const MORPH_SPRING: SpringOptions = { stiffness: 28, damping: 10.5, restDelta: 0.0005 }
 const LOCK_TRANSITION: Transition = { type: 'spring', visualDuration: 1.7, bounce: 0 }
 const LADDER_RETURN_TRANSITION: Transition = { duration: 0.5, ease: 'easeOut' }
-// Карточки трогаются из «лесенки» не раньше, чем верх окна карточек панели поднимется до этой доли высоты экрана
+// Когда верх окна карточек панели поднимется до этой доли высоты экрана, карточки трогаются из «лесенки»
+// и сразу летят до конца сами (фиксация в точке старта), не дожидаясь дальнейшего скролла
 const MORPH_START_VIEWPORT_POSITION = 0.6
 // Перестроение заканчивается, когда центр окна карточек панели в центре экрана
 const MORPH_END_VIEWPORT_POSITION = 0.5
-// Доля пути по скроллу (от старта до конца), после которой перестроение необратимо
-const LOCK_PATH_SHARE = 0.4
 // Прогресс, после которого карточки считаются уехавшими из «лесенки» (прячем баббл)
 const LEAVE_THRESHOLD = 0.01
 // Летящие карточки лежат над панелью OurVision (она позже в DOM), но под бабблами (z-20)
@@ -197,7 +196,7 @@ export default function VisionMorphProvider({ children }: { children: ReactNode 
       const floorScroll = Math.min(toScroll(windowTop - viewportHeight * MORPH_START_VIEWPORT_POSITION), endScroll)
       startFloor.set(floorScroll)
       morphEnd.set(endScroll)
-      lockScroll.set(floorScroll + (endScroll - floorScroll) * LOCK_PATH_SHARE)
+      lockScroll.set(floorScroll)
    }, [ladderRef, lockScroll, morphEnd, shifts, startFloor])
 
    useRelayout(measure)
