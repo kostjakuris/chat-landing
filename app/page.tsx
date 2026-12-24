@@ -22,7 +22,7 @@ export default function Home() {
    return (
       <>
          <main>
-            <h1 className="text-center text-[80px] tracking-tighter leading-[110%] mb-12 font-medium flex flex-col">
+            <h1 className="mb-12 flex flex-col px-4 text-center text-[80px] leading-[110%] max-laptop:text-[70px] font-medium tracking-tighter max-tablet:text-[56px] max-mobile:mb-8 max-mobile:text-[40px]">
                <WordsReveal lines={['A place to display your', 'masterpiece']} />
             </h1>
             <CardsJourneyProvider>

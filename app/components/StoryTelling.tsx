@@ -35,8 +35,9 @@ const cardTransition = (delay: number): Transition => ({
 })
 const RIGHT_COLUMN_DELAY = 0.12
 
-const CARD_SIZE = 'aspect-[4/5] md:aspect-[315/258]'
-const IMAGE_SIZES = '(min-width: 768px) 50vw, 100vw'
+// На таблете карточки в столбик с ограниченной шириной, на мобиле — во всю ширину и вытянуты вверх
+const CARD_SIZE = 'aspect-[315/258] max-mobile:aspect-4/5'
+const IMAGE_SIZES = '(max-width: 479px) 100vw, (max-width: 1023px) 640px, 50vw'
 const buttonClass =
    'w-fit cursor-pointer rounded-full border border-black/10 bg-white px-5 py-2 text-xs font-medium text-custom-black transition-[scale] duration-300 ease-out hover:scale-105'
 
@@ -62,8 +63,8 @@ function RevealCard({ delay = 0, className = '', children }: { delay?: number; c
 function CardText({ title, description, action }: { title: string; description: string; action: string }) {
    return (
       <div className="flex flex-col gap-2 p-4">
-         <h3 className="text-xl leading-tight font-medium tracking-tight text-custom-black md:text-2xl">{title}</h3>
-         <p className="mb-3 truncate text-sm text-dark-gray">{description}</p>
+         <h3 className="text-2xl leading-tight font-medium tracking-tight text-custom-black max-laptop:text-xl max-mobile:text-base">{title}</h3>
+         <p className="mb-3 truncate text-sm max-mobile:text-[12px] text-dark-gray">{description}</p>
          <button type="button" className={buttonClass}>
             {action}
          </button>
@@ -113,7 +114,7 @@ function ConnectCard() {
 
          {/* Веер занимает всю свободную высоту между кнопкой и текстом: flex-1 у родителя даёт ему определённую высоту,
              поэтому h-full работает. Отступы — запас под повёрнутые карточки */}
-         <div className="flex min-h-0 flex-1 justify-center py-9">
+         <div className="flex min-h-0 flex-1 justify-center py-9 max-mobile:py-6">
             <div ref={fanRef} className="relative aspect-3/4 h-full">
                {FAN.map(({ rotate, x, y, scale }, index) => (
                   <Image
@@ -134,7 +135,7 @@ function ConnectCard() {
                   show={isFanInView}
                   instant={isFanInstant}
                   delay={0.6}
-                  className="top-[-16%] right-[-80%] px-3"
+                  className="top-[-16%] right-[-80%] px-3 max-tablet:right-[-30%]"
                />
             </div>
          </div>
@@ -150,7 +151,7 @@ function ConnectCard() {
 
 const PHONE_LINES = [
    { text: 'Expression tools', className: 'text-base text-white/25' },
-   { text: 'Personal Identity', className: 'text-2xl font-semibold text-white md:text-3xl' },
+   { text: 'Personal Identity', className: 'text-3xl font-semibold text-white max-laptop:text-2xl max-tablet:text-xl max-mobile:text-lg' },
    { text: 'CreatiVortex Plots', className: 'text-base text-white/40' },
    { text: 'Breakthroughs For Arts', className: 'text-sm text-white/20' },
    { text: 'Art Story', className: 'text-xs text-white/10' },
@@ -183,17 +184,17 @@ export default function StoryTelling() {
    const reveal = { play: isTextInView, instant: isInstant, offset: REVEAL_OFFSET, duration: REVEAL_DURATION }
 
    return (
-      <section aria-labelledby="story-telling-title" className="mb-20 px-14" style={{ '--accent': ACCENT } as CSSProperties}>
-         <div ref={textRef} className="mb-12 flex flex-col items-center text-center text-custom-black md:mb-16">
+      <section aria-labelledby="story-telling-title" className="mb-20 px-14 max-tablet:px-4" style={{ '--accent': ACCENT } as CSSProperties}>
+         <div ref={textRef} className="mb-16 flex flex-col items-center text-center text-custom-black max-tablet:mb-12 max-mobile:mb-8">
             <p className="mb-4 text-xs font-medium tracking-[0.2em] uppercase">
                <WordsReveal lineAs={'none'} lines={EYEBROW_LINES} delay={EYEBROW_DELAY} stagger={EYEBROW_STAGGER} {...reveal} />
             </p>
-            <h2 id="story-telling-title" className="flex flex-col text-[clamp(36px,4.4vw,64px)] leading-[110%] font-medium tracking-tighter">
+            <h2 id="story-telling-title" className="flex flex-col text-[clamp(30px,4.4vw,64px)] leading-[110%] font-medium tracking-tighter">
                <WordsReveal lines={TITLE_LINES} delay={TITLE_DELAY} stagger={TITLE_STAGGER} {...reveal} />
             </h2>
          </div>
 
-         <div className="mx-auto grid grid-cols-1 gap-4 md:grid-cols-2">
+         <div className="mx-auto grid grid-cols-2 gap-4 max-tablet:max-w-160 max-tablet:grid-cols-1">
             <div className="flex flex-col gap-4">
                <ConnectCard />
                <OverlayCard
@@ -202,8 +203,8 @@ export default function StoryTelling() {
                   action="Join us now"
                />
             </div>
-            {/* Правая колонка сдвинута вниз относительно левой, как на макете */}
-            <div className="flex flex-col gap-4 mt-[clamp(48px,6vw,96px)]">
+            {/* Правая колонка сдвинута вниз относительно левой, как на макете. В столбик сдвиг не нужен */}
+            <div className="mt-[clamp(48px,6vw,96px)] flex flex-col gap-4 max-tablet:mt-0">
                <OverlayCard
                   delay={RIGHT_COLUMN_DELAY}
                   title="Where Art Breathes Commerce"

@@ -64,6 +64,7 @@ type FanCardProps = {
    zIndex: number
    // Дополнительный сдвиг в конце раскрытия (вычитается из позиции)
    nudge?: MotionValue<Offset>
+   className?: string
    children: ReactNode
 }
 
@@ -71,7 +72,7 @@ type FanCardProps = {
 // 1) до FAN_STACK_END — проявляется, полностью спрятанная за ведущей (никуда не сдвигается);
 // 2) после — едет на своё место в «лесенке».
 // Всё выводится из fan, поэтому положение карточки однозначно задаётся прогрессом веера
-function FanCard({ slot, offsets, spreadDelay = 0, scale: finalScale = 1, zIndex, nudge, children }: FanCardProps) {
+function FanCard({ slot, offsets, spreadDelay = 0, scale: finalScale = 1, zIndex, nudge, className = '', children }: FanCardProps) {
    const { fan, landingGap } = useCardsJourney()
    const noNudge = useMotionValue<Offset>({ x: 0, y: 0 })
    const nudgeValue = nudge ?? noNudge
@@ -99,7 +100,7 @@ function FanCard({ slot, offsets, spreadDelay = 0, scale: finalScale = 1, zIndex
    const opacity = useTransform(fan, [0, FAN_FADE_END], [0, 1])
 
    return (
-      <motion.li className="absolute inset-0 will-change-transform" style={{ zIndex, x, y, scale, opacity }}>
+      <motion.li className={`absolute inset-0 will-change-transform ${className}`} style={{ zIndex, x, y, scale, opacity }}>
          {children}
       </motion.li>
    )
@@ -215,10 +216,12 @@ export default function Marketplace() {
    })
 
    return (
-      // md:items-start — текст прижат к верху, поэтому его положение не зависит от высоты веера
-      <section ref={sectionRef} id="e-commerce" className="grid items-center gap-y-12 md:items-start">
-         {/* Текстовая колонка. На md+ лежит в той же ячейке грида, что и блок карточек, и z-1 держит её над ним */}
-         <div className="relative z-1 px-section md:[grid-area:1/1]">
+      // items-start — текст прижат к верху, поэтому его положение не зависит от высоты веера.
+      // На мобилке (max-mini-tablet) текст и веер — в разных строках грида, друг под другом
+      <section ref={sectionRef} id="e-commerce" className="grid items-start gap-y-12 max-mini-tablet:items-center">
+         {/* Текстовая колонка. На десктопе лежит в той же ячейке грида, что и блок карточек, и z-1 держит её над ним.
+             На мобилке — в первой строке, над веером */}
+         <div className="relative z-1 px-section [grid-area:1/1]">
             <p className="mb-5 text-[11px] font-semibold tracking-[0.25em] text-custom-black uppercase">
                <WordsReveal lineAs={'none'} lines={['E-commerce']} delay={0} play={isInView} instant={isInstant} offset={'5em'} duration={1.2} />
             </p>
@@ -226,7 +229,7 @@ export default function Marketplace() {
             <div
                role="heading"
                aria-level={2}
-               className="mb-8 text-[clamp(44px,6vw,80px)] leading-[105%] font-medium tracking-tighter text-custom-black"
+               className="mb-8 text-[clamp(38px,5vw,80px)] leading-[105%] font-medium tracking-tighter text-custom-black"
             >
                <WordsReveal
                   lineAs="p"
@@ -237,12 +240,12 @@ export default function Marketplace() {
                   instant={isInstant}
                />
             </div>
-            {/* На md+ веер начинается на уровне абзаца и уходит ниже текста. Распорка в одной ячейке с абзацем и кнопками
+            {/* На десктопе веер начинается на уровне абзаца и уходит ниже текста. Распорка в одной ячейке с абзацем и кнопками
                 заранее растягивает колонку до низа веера — столько же, сколько потом выставит measure */}
             <div className="grid">
                {/* paragraphRef: от правого края этих 4 строк начинается веер */}
                <div className="[grid-area:1/1]">
-                  <div ref={paragraphRef} className="mb-10 text-sm leading-[150%] font-medium text-dark-gray">
+                  <div ref={paragraphRef} className="mb-10 text-sm max-mobile:text-[12px] leading-[150%] font-medium text-dark-gray">
                      <WordsReveal
                         lineAs="p"
                         lines={[
@@ -260,13 +263,15 @@ export default function Marketplace() {
                   </div>
                   <CtaButtons play={isInView} instant={isInstant} delay={0.9} />
                </div>
-               <div aria-hidden className="hidden [grid-area:1/1] md:block" style={{ height: cardsToCss(FAN_HEIGHT) }} />
+               <div aria-hidden className="[grid-area:1/1] max-mini-tablet:hidden" style={{ height: cardsToCss(FAN_HEIGHT) }} />
             </div>
          </div>
          <div
             ref={stageRef}
             aria-hidden
-            className="full-bleed relative overflow-x-clip [grid-area:1/1]"
+            // На мобилке веер — во второй строке, под текстом. min-h резервирует место под веер до замеров,
+            // иначе блок вырастал бы после measure и сдвигал всё, что ниже
+            className="full-bleed relative overflow-x-clip [grid-area:1/1] max-mini-tablet:row-start-2 max-mini-tablet:min-h-(--fan-min-height)"
             style={{ '--fan-min-height': cardsToCss(STACKED_TOP + FAN_HEIGHT) } as CSSProperties}
          >
             {/* Якорь: квадрат размером с карточку в точке приземления. left/top выставляет measure.
@@ -285,6 +290,9 @@ export default function Marketplace() {
                      // Ведущая лежит поверх всех (LEAD_Z_INDEX)
                      zIndex={slot + 1}
                      nudge={slot === 0 ? firstCardNudge : undefined}
+                     // На планшете и мобилке (max-tablet) оставляем каждую вторую карточку:
+                     // 0, 2, 4 и ведущую. Бабблы висят на 0 и 2, поэтому остаются
+                     className={slot % 2 === 1 ? 'max-tablet:hidden' : ''}
                   >
                      <ArtCard />
                      {slot === 0 && (

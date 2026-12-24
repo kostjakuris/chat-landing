@@ -121,10 +121,17 @@ export default function Footer() {
       // @container: cqw у .content-container внутри считается от ширины футера, а не html.
       // Иначе mx-[16px] прибавлялся бы к его margin, и контейнер съезжал бы относительно основного
       <footer className="@container mx-[16px] mb-[16px] rounded-[8px] bg-[#f2f2f2] pt-[56px] pb-[40px] text-custom-black">
-         <div className="content-container flex gap-[56px] justify-between">
-            <div className="flex flex-col">
+         {/* Бренд и три колонки ссылок — прямые flex-элементы одного контейнера (nav с display: contents).
+             Десктоп: бренд слева (mr-auto), колонки ссылок справа через 144px.
+             Laptop: 144px между колонками помещается только до ~1280px, поэтому всё свободное место делится поровну
+             (justify-between, mr-auto снят — иначе он забрал бы всё место себе). gap-x-[32px] — минимальный зазор на 1024.
+             На ≤1023 всё встаёт в столбик. flex-wrap — страховка, если шрифт окажется шире */}
+         <div className="content-container flex flex-wrap gap-x-[144px] gap-y-[48px] max-laptop:justify-between max-laptop:gap-x-[32px] max-tablet:flex-col max-tablet:gap-y-[40px]">
+            <div className="mr-auto flex flex-col max-laptop:mr-0">
                <div className="relative mb-[24px] self-start pr-[64px]">
-                  <h2 className="text-[28px] leading-[120%] font-medium tracking-tight">Our platform, your art.</h2>
+                  <h2 className="text-[28px] max-tablet:text-[24px] max-mobile:text-[20px] leading-[120%] font-medium tracking-tight">
+                     Our platform, your art.
+                  </h2>
                   <span
                      aria-hidden
                      className="absolute -top-[24px] right-0 flex py-3 px-3 items-center justify-center gap-[4px] rounded-[8px] bg-white"
@@ -134,7 +141,7 @@ export default function Footer() {
                      <span className="size-[5px] rounded-full bg-custom-black" />
                   </span>
                </div>
-               <div className="mb-[48px] text-[14px] leading-[150%]">
+               <div className="mb-[48px] text-[14px] max-mobile:text-[12px] leading-[150%]">
                   <p>In the realm of Artnesia, creativity knows no</p>
                   <p>bounds. This eternal marketplace celebrates</p>
                   <p>the timeless nature of art.</p>
@@ -154,10 +161,10 @@ export default function Footer() {
                </ul>
             </div>
 
-            <nav aria-label="Footer" className="flex flex-col gap-[40px] sm:flex-row sm:flex-wrap sm:gap-x-[64px] xl:gap-x-[144px]">
+            <nav aria-label="Footer" className="contents">
                {COLUMNS.map((column, index) => (
                   <div key={column.label} className="flex flex-col gap-[40px]">
-                     <ul aria-label={column.label} className="flex flex-col gap-[14px] text-[14px] leading-[20px] font-medium">
+                     <ul aria-label={column.label} className="flex flex-col gap-[14px] text-[14px] max-mobile:text-[12px] leading-[20px] font-medium">
                         {column.links.map((link) => (
                            <li key={link.href}>
                               <Link href={link.href} className={`inline-flex items-center gap-[6px] ${linkHover}`}>
@@ -175,7 +182,9 @@ export default function Footer() {
                         ))}
                      </ul>
                      {/* Копирайт прижат к низу последней колонки, вровень с соцсетями слева */}
-                     {index === COLUMNS.length - 1 && <p className="mt-auto text-[14px] leading-[20px] font-medium">© 2024 . All rights reserved.</p>}
+                     {index === COLUMNS.length - 1 && (
+                        <p className="mt-auto text-[14px] max-mobile:text-[12px] leading-[20px] font-medium">© 2024 . All rights reserved.</p>
+                     )}
                   </div>
                ))}
             </nav>

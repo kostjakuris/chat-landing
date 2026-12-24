@@ -28,8 +28,6 @@ export type IconMove = {
    hop?: { x: number; height: number; duration: number }
 }
 
-// Диаметр иконки, px
-export const ICON_SIZE = 104
 const FALL_DURATION = 0.7
 const BOUNCE_HEIGHT = 0.14
 const BOUNCE_UP = 0.13
@@ -118,24 +116,73 @@ export function choreograph(moves: IconMove[], height: number): Choreography[] {
 
 // ---------- Раскладка ----------
 
-// Порядок совпадает с ICONS в InspiredBy.tsx. width — ширина блока в диаметрах: от неё считаются места у правого края и середина.
-// В узком блоке иконки не налезают друг на друга, а встают вплотную и уходят за правый край (он обрезан)
-export function iconMoves(width: number): IconMove[] {
-   const rightEdge = width - 0.5
-   const toRight = (x: number, min: number): [number, number] => [Math.max(x, min), 0.5]
+// Раскладки по количеству иконок: на десктопе 9, на планшете 6, на мобилке 4 (лишние скрыты классами в InspiredBy.tsx).
+// Порядок в каждой — как у видимых иконок в ICONS из InspiredBy.tsx. width — ширина блока в диаметрах: от неё считаются места
+// у правого края и середина. В узком блоке иконки не налезают друг на друга, а встают вплотную и уходят за правый край (он обрезан)
+// Место на полу в x, но не левее min
+const toRight = (x: number, min: number): [number, number] => [Math.max(x, min), 0.5]
 
-   return [
-      // Нижний ряд кучи (птица — последняя в нём, в конце списка)
-      { pile: [0.52, 0.5], fallAt: 0, spin: -30 },
-      { pile: [2.0, 0.5], final: [2.32, 0.5], fallAt: 0.1, spin: 25, roll: { at: 1.95, duration: 0.7 } },
-      { pile: [3.52, 0.5], final: [4.56, 0.5], fallAt: 0.2, spin: -20, roll: { at: 1.3, duration: 1 } },
-      { pile: [4.92, 0.5], final: toRight(rightEdge - 2, 7.25), fallAt: 0.3, spin: 35, roll: { at: 0.8, duration: 1.75 } },
-      // Три круга падают последними на шар, сразу отскакивают через птицу и катятся к правому краю
-      { pile: [5.2, 1.46], final: toRight(rightEdge, 9.35), fallAt: 0.9, spin: -40, hop: { x: 7.4, height: 0.8, duration: 0.55 } },
-      // Верхний ряд: каждая лежит между двумя нижними
-      { pile: [1.26, 1.17], final: [1.42, 0.94], fallAt: 0.55, spin: 40, roll: { at: 2.1, duration: 0.6 } },
-      { pile: [2.76, 1.15], final: [3.34, 0.5], fallAt: 0.65, spin: -35, roll: { at: 1.4, duration: 0.9 } },
-      { pile: [4.22, 1.23], final: toRight(width / 2 + 0.1, 5.95), fallAt: 0.75, spin: 30, roll: { at: 1.05, duration: 1.4 } },
-      { pile: [6.26, 0.5], final: toRight(rightEdge - 1, 8.3), fallAt: 0.4, spin: -25, roll: { at: 0.6, duration: 1.8 } },
-   ]
+const LAYOUTS: Record<number, (width: number) => IconMove[]> = {
+   // Колесо, бабочка, кристалл, шар, три круга, куб, сердце, перо, птица
+   9: (width) => {
+      const rightEdge = width - 0.5
+      return [
+         // Нижний ряд кучи (птица — последняя в нём, в конце списка)
+         { pile: [0.52, 0.5], fallAt: 0, spin: -30 },
+         { pile: [2.0, 0.5], final: [2.32, 0.5], fallAt: 0.1, spin: 25, roll: { at: 1.95, duration: 0.7 } },
+         { pile: [3.52, 0.5], final: [4.56, 0.5], fallAt: 0.2, spin: -20, roll: { at: 1.3, duration: 1 } },
+         { pile: [4.92, 0.5], final: toRight(rightEdge - 2, 7.25), fallAt: 0.3, spin: 35, roll: { at: 0.8, duration: 1.75 } },
+         // Три круга падают последними на шар, сразу отскакивают через птицу и катятся к правому краю
+         { pile: [5.2, 1.46], final: toRight(rightEdge, 9.35), fallAt: 0.9, spin: -40, hop: { x: 7.4, height: 0.8, duration: 0.55 } },
+         // Верхний ряд: каждая лежит между двумя нижними
+         { pile: [1.26, 1.17], final: [1.42, 0.94], fallAt: 0.55, spin: 40, roll: { at: 2.1, duration: 0.6 } },
+         { pile: [2.76, 1.15], final: [3.34, 0.5], fallAt: 0.65, spin: -35, roll: { at: 1.4, duration: 0.9 } },
+         { pile: [4.22, 1.23], final: toRight(width / 2 + 0.1, 5.95), fallAt: 0.75, spin: 30, roll: { at: 1.05, duration: 1.4 } },
+         { pile: [6.26, 0.5], final: toRight(rightEdge - 1, 8.3), fallAt: 0.4, spin: -25, roll: { at: 0.6, duration: 1.8 } },
+      ]
+   },
+   // Колесо, бабочка, кристалл, шар, три круга, сердце. Все в итоге на полу
+   6: (width) => {
+      const rightEdge = width - 0.5
+      return [
+         // Нижний ряд кучи
+         { pile: [0.52, 0.5], fallAt: 0, spin: -30 },
+         { pile: [2.0, 0.5], fallAt: 0.1, spin: 25 },
+         { pile: [3.52, 0.5], final: toRight(width / 2 + 0.1, 4.06), fallAt: 0.2, spin: -20, roll: { at: 0.75, duration: 1.1 } },
+         { pile: [4.92, 0.5], final: toRight(rightEdge - 1.6, 5.08), fallAt: 0.3, spin: 35, roll: { at: 0.45, duration: 1.6 } },
+         // Три круга падают последними на шар и отскакивают на пол к правому краю
+         { pile: [5.2, 1.46], final: toRight(rightEdge, 6.1), fallAt: 0.75, spin: -40, hop: { x: 6.05, height: 0.8, duration: 0.5 } },
+         // Сердце лежит между бабочкой и кристаллом и скатывается на пол, когда кристалл откатится
+         { pile: [2.76, 1.15], final: [3.04, 0.5], fallAt: 0.5, spin: -35, roll: { at: 1.9, duration: 0.35 } },
+      ]
+   },
+   // Колесо, бабочка, шар, три круга. Все в итоге на полу
+   4: (width) => {
+      const rightEdge = width - 0.5
+      return [
+         { pile: [0.52, 0.5], fallAt: 0, spin: -30 },
+         // Бабочка лежит между колесом и шаром и скатывается на пол, когда шар откатится
+         { pile: [1.26, 1.17], final: toRight(width * 0.3, 1.53), fallAt: 0.45, spin: 25, roll: { at: 1.7, duration: 0.4 } },
+         { pile: [2.0, 0.5], final: toRight(width * 0.6, 2.54), fallAt: 0.1, spin: 35, roll: { at: 0.35, duration: 1.3 } },
+         // Три круга падают последними на шар и отскакивают на пол к правому краю
+         { pile: [2.28, 1.46], final: toRight(rightEdge, 3.55), fallAt: 0.65, spin: -40, hop: { x: 3.5, height: 0.7, duration: 0.5 } },
+      ]
+   },
+}
+
+// Ширина блока в диаметрах, до которой раскладка проверена с исходными длительностями качения. В более широком блоке
+// иконки катятся дальше, и катящаяся следом догоняла бы три круга (их скорость задана отскоком) — поэтому качение
+// растягиваем на столько же, на сколько вырос путь: скорость каждой иконки остаётся как в проверенном блоке
+const ROLL_WIDTH: Record<number, number> = { 9: 13.2, 6: 9.4, 4: 7.2 }
+
+const rollDistance = (move: IconMove) => Math.abs((move.final ?? move.pile)[0] - move.pile[0])
+
+// count — сколько иконок видно; для него должна быть раскладка в LAYOUTS
+export function iconMoves(width: number, count: number): IconMove[] {
+   const reference = LAYOUTS[count](ROLL_WIDTH[count])
+   return LAYOUTS[count](width).map((move, index) => {
+      if (!move.roll) return move
+      const scale = Math.max(1, rollDistance(move) / rollDistance(reference[index]))
+      return { ...move, roll: { at: move.roll.at, duration: move.roll.duration * scale } }
+   })
 }

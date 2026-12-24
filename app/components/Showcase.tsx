@@ -11,14 +11,14 @@ export default function Showcase() {
    const [isInstant, setIsInstant] = useState(false)
 
    return (
-      <section className="mb-44">
+      <section className="mb-44 max-tablet:mb-32 max-mobile:mb-24">
          <CardsAccordion
             onSpreadStart={(isOffscreen) => {
                setIsRevealed(true)
                setIsInstant(isOffscreen)
             }}
          />
-         <div className="mb-12 text-center text-lg leading-[150%] font-medium text-dark-gray">
+         <div className="mb-12 text-center text-lg leading-[150%] font-medium text-dark-gray max-mobile:mb-8 max-mobile:text-[14px]">
             <WordsReveal
                lineAs={'p'}
                lines={['Artists can display their masterpieces, and buyers can discover and']}
@@ -30,7 +30,7 @@ export default function Showcase() {
                instant={isInstant}
             />
          </div>
-         <CtaButtons play={isRevealed} instant={isInstant} className="justify-center" />
+         <CtaButtons play={isRevealed} instant={isInstant} className="justify-center max-mobile:flex-col max-mobile:gap-3" />
       </section>
    )
 }

@@ -4,8 +4,15 @@ import { useRef, type CSSProperties, type ReactNode } from 'react'
 import { motion, type Easing } from 'motion/react'
 import WordsReveal, { type RevealLine } from '@/app/components/WordsReveal'
 import { CTA_REVEAL_OFFSET, ctaRevealTransition } from '@/app/components/CtaButtons'
-import { FAN_CARD_BOX_CLASS, FAN_CARD_FONT_SIZE_CLASS, StackCard, fanCardHeightStyle } from '@/app/components/FanningCardStack'
-import { GRID_CELLS_COUNT, useVisionMorph } from '@/app/components/VisionMorph'
+import {
+   FAN_CARD_BOX_CLASS,
+   FAN_CARD_FONT_SIZE_CLASS,
+   FAN_CARD_HEIGHT_EM,
+   FAN_CARD_WIDTH_SHARE,
+   StackCard,
+   fanCardHeightStyle,
+} from '@/app/components/FanningCardStack'
+import { GRID_CELLS_COUNT, MOBILE_EMPTY_CELLS, useVisionMorph } from '@/app/components/VisionMorph'
 import { instantTransition } from '@/app/components/transitions'
 import { useReveal } from '@/app/components/useReveal'
 import Link from 'next/link'
@@ -13,9 +20,16 @@ import Link from 'next/link'
 // ---------- Текст ----------
 
 const TITLE_LINES: RevealLine[] = ['Our vision', 'for any art technology.']
+// Описание на десктопе — две строки; на ноутбуке и уже (max-laptop) — тот же текст в четыре строки
 const DESCRIPTION: RevealLine[] = [
-   'Every piece of art tells a story. Echoes of Expression allows artists ',
+   'Every piece of art tells a story. Echoes of Expression allows artists',
    'to showcase their personal journeys through their work.',
+]
+const DESCRIPTION_LAPTOP: RevealLine[] = [
+   'Every piece of art tells a story.',
+   'Echoes of Expression allows artists',
+   'to showcase their personal journeys',
+   'through their work.',
 ]
 
 const countWords = (text: string) => text.split(' ').filter(Boolean).length
@@ -49,12 +63,12 @@ function ReadMoreLink({ play, instant, delay }: { play: boolean; instant: boolea
       <MotionLink
          href="#read-more"
          // flex: у строчного <a> не работают transform (y из анимации) и вертикальный padding в раскладке
-         className="block mb-16 w-fit rounded-full border border-black/10 bg-white px-8 py-2.5 transition-[scale] duration-300 ease-out will-change-transform hover:scale-105"
+         className="mb-16 block w-fit rounded-full max-mini-tablet:mx-auto max-mini-tablet:mb-12 max-mobile:mb-10 border border-black/10 bg-white px-8 py-2.5 transition-[scale] duration-300 ease-out will-change-transform hover:scale-105"
          initial={{ opacity: 0, y: CTA_REVEAL_OFFSET }}
          animate={play ? { opacity: 1, y: 0 } : undefined}
          transition={instant ? instantTransition : ctaRevealTransition(delay)}
       >
-         <span className="text-sm font-medium text-custom-black">Read more</span>
+         <span className="text-sm max-mobile:text-[12px] font-medium text-custom-black">Read more</span>
       </MotionLink>
    )
 }
@@ -233,11 +247,26 @@ function FallingIcons({ play, instant, className = '' }: { play: boolean; instan
 // ---------- Панель с карточками ----------
 
 // Все размеры панели — в высотах карточки (--fan-card-height), поэтому карточки «лесенки» приезжают в сетку без масштабирования.
-// Сетка 3×2 шире и выше окна: крайние колонки и верх/низ рядов обрезаны
+// Сетка шире и выше окна: крайние колонки и верх/низ рядов обрезаны. Ширина панели считается от числа колонок (--grid-cols),
+// поэтому крайние колонки обрезаны на --grid-clip-x при любой сетке.
+// На планшете и мобилке (max-tablet) сетка 2×2 из 4 карточек, как веер и «лесенка»: ячейки MOBILE_EMPTY_CELLS скрыты
+const GRID_COLS_CLASS = '[--grid-cols:3] max-tablet:[--grid-cols:2]'
+// Промежуток между карточками сетки и обрезка крайних колонок — в высотах карточки
+const GRID_GAP = 0.15
+const GRID_CLIP_X = 0.14
+// Во сколько раз карточки растянутой панели (max-laptop) могут быть крупнее карточек «лесенки»
+const PANEL_MAX_SCALE = 1.15
 const panelStyle = {
    ...fanCardHeightStyle,
-   '--panel-width': 'calc(var(--fan-card-height) * 2.27)',
-   '--grid-gap': 'calc(var(--fan-card-height) * 0.15)',
+   // Ширина панели в высотах карточки (без единиц) — по ней же считается размер панели, растянутой на всё место (--panel-fill-font-size)
+   '--panel-width-cards': `calc(var(--grid-cols) * ${FAN_CARD_WIDTH_SHARE} + (var(--grid-cols) - 1) * ${GRID_GAP} - ${GRID_CLIP_X} * 2)`,
+   '--panel-width': 'calc(var(--fan-card-height) * var(--panel-width-cards))',
+   // Размер шрифта, при котором панель ровно во всю ширину обёртки (100cqw от её контейнера)
+   '--panel-fill-free-font-size': `calc(100cqw / (${FAN_CARD_HEIGHT_EM} * var(--panel-width-cards)))`,
+   // То же, но не крупнее PANEL_MAX_SCALE — для панели рядом с текстом
+   '--panel-fill-font-size': `min(var(--panel-fill-free-font-size), var(--fan-card-font-size) * ${PANEL_MAX_SCALE})`,
+   '--grid-gap': `calc(var(--fan-card-height) * ${GRID_GAP})`,
+   '--grid-clip-x': `calc(var(--fan-card-height) * ${GRID_CLIP_X})`,
    '--grid-clip-y': 'calc(var(--fan-card-height) * 0.26)',
    '--tab-rise': 'calc(var(--fan-card-height) * 0.12)',
    '--tab-slope': 'calc(var(--fan-card-height) * 0.23)',
@@ -250,55 +279,66 @@ const slopeStyle: CSSProperties = {
    borderRightWidth: 'var(--tab-slope)',
 }
 
+// Подписи и кнопка панели — в px по брейкпойнтам, а не в em: панель масштабируется под место (max-laptop и уже),
+// и подписи в em становились бы слишком крупными. Отступ от края панели на всех экранах как на десктопе — 24px
+const PANEL_INSET_CLASS = 'px-6'
+const PANEL_LABEL_CLASS = 'text-2xl tracking-normal leading-none font-medium max-laptop:text-base' + ' max-mini-tablet:text-sm max-mobile:text-xs'
+
 function VisionPanel() {
    const { windowRef, cellRefs, isHandedOff } = useVisionMorph()
 
    return (
-      <div
-         aria-hidden
-         style={panelStyle}
-         className={`w-(--panel-width) max-w-full overflow-hidden rounded-[0.35em] bg-white ${FAN_CARD_FONT_SIZE_CLASS} tracking-tight md:justify-self-end`}
-      >
-         <div className="flex h-[calc(var(--fan-card-height)*0.24)] items-center justify-between px-[0.5em]">
-            <span className="text-[0.5em] font-medium text-custom-black">Business</span>
-            <button className="flex hover:scale-105 transition-[scale] cursor-pointer duration-300 items-center gap-[0.4em] rounded-full bg-[#efeff1] px-[0.9em] py-[0.6em] text-[0.3em] leading-none font-medium text-custom-black">
-               <svg viewBox="0 0 16 16" className="size-[1.2em]">
-                  <circle cx="8" cy="8" r="8" fill="currentColor" />
-                  <path d="M8 4.5v7M4.5 8h7" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" />
-               </svg>
-               <span>Create</span>
-            </button>
-         </div>
-
-         {/* Тёмная вкладка: слева высокая часть с подписью, справа — скос вниз и полоса на всю ширину */}
-         <div className="flex h-[calc(var(--tab-rise)+var(--fan-card-height)*0.16)]">
-            <div className="flex w-[73%] items-center rounded-tl-[0.35em] bg-custom-black px-[0.5em]">
-               <span className="text-[0.5em] font-medium text-white">Personal</span>
+      // Обёртка задаёт место панели. На ноутбуке и планшете (max-laptop) панель растягивается на оставшееся место рядом с текстом,
+      // но не больше PANEL_MAX_SCALE; если места больше, панель прижата вправо. Обёртка — контейнер, панель масштабируется от её ширины (--panel-fill-font-size),
+      // карточки «лесенки» доезжают до сетки с масштабированием (VisionMorph). В столбик (max-mini-tablet) — по центру, на 55% ширины (на мобилке 70%), без ограничения масштаба
+      <div className="shrink-0 max-laptop:min-w-0 max-laptop:flex-1 max-mini-tablet:w-full max-laptop:[container-type:inline-size] max-mini-tablet:max-w-[70%] max-mini-tablet:flex-none max-mini-tablet:self-center">
+         <div
+            aria-hidden
+            style={panelStyle}
+            className={`w-(--panel-width) max-w-full overflow-hidden max-laptop:ml-auto rounded-[0.35em] bg-white ${GRID_COLS_CLASS} ${FAN_CARD_FONT_SIZE_CLASS} max-laptop:text-(length:--panel-fill-font-size) max-mini-tablet:text-(length:--panel-fill-free-font-size) tracking-tight`}
+         >
+            <div className={`flex h-[calc(var(--fan-card-height)*0.24)] items-center justify-between ${PANEL_INSET_CLASS}`}>
+               <span className={`${PANEL_LABEL_CLASS} text-custom-black`}>Business</span>
+               <button className="flex cursor-pointer tracking-normal items-center gap-1.5 rounded-full bg-[#efeff1] px-3.5 py-2 text-sm leading-none font-medium text-custom-black transition-[scale] duration-300 hover:scale-105 max-mobile:gap-1 max-mobile:px-2.5 max-mobile:py-1.5 max-mobile:text-xs">
+                  <svg viewBox="0 0 16 16" className="size-4 max-mobile:size-3.5">
+                     <circle cx="8" cy="8" r="8" fill="currentColor" />
+                     <path d="M8 4.5v7M4.5 8h7" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" />
+                  </svg>
+                  <span>Create</span>
+               </button>
             </div>
-            <div className="-ml-px flex flex-1 flex-col">
-               <div style={slopeStyle} className="h-0 w-0 border-r-transparent border-b-custom-black" />
-               <div className="-mt-px flex-1 rounded-tr-[0.35em] bg-custom-black" />
-            </div>
-         </div>
 
-         {/* Окно карточек. Свои карточки показываются после передачи (VisionMorph) — на тех же местах,
+            {/* Тёмная вкладка: слева высокая часть с подписью, справа — скос вниз и полоса на всю ширину */}
+            <div className="flex h-[calc(var(--tab-rise)+var(--fan-card-height)*0.16)]">
+               <div className={`flex w-[73%] items-center rounded-tl-[0.35em] bg-custom-black ${PANEL_INSET_CLASS}`}>
+                  <span className={`${PANEL_LABEL_CLASS} text-white`}>Personal</span>
+               </div>
+               <div className="-ml-px flex flex-1 flex-col">
+                  <div style={slopeStyle} className="h-0 w-0 border-r-transparent border-b-custom-black" />
+                  <div className="-mt-px flex-1 rounded-tr-[0.35em] bg-custom-black" />
+               </div>
+            </div>
+
+            {/* Окно карточек. Свои карточки показываются после передачи (VisionMorph) — на тех же местах,
              куда приехали карточки «лесенки» ArtMeetsMarket */}
-         <div ref={windowRef} className="relative h-[calc(var(--fan-card-height)*2+var(--grid-gap)-var(--grid-clip-y)*2)] overflow-hidden">
-            <ul
-               className={`absolute -top-(--grid-clip-y) left-1/2 grid -translate-x-1/2 grid-cols-[repeat(3,auto)] gap-(--grid-gap) ${isHandedOff ? '' : 'invisible'}`}
-            >
-               {Array.from({ length: GRID_CELLS_COUNT }, (_, cell) => (
-                  <li
-                     key={cell}
-                     ref={(element) => {
-                        cellRefs.current[cell] = element
-                     }}
-                     className={`relative ${FAN_CARD_BOX_CLASS}`}
-                  >
-                     <StackCard />
-                  </li>
-               ))}
-            </ul>
+            <div ref={windowRef} className="relative h-[calc(var(--fan-card-height)*2+var(--grid-gap)-var(--grid-clip-y)*2)] overflow-hidden">
+               <ul
+                  className={`absolute -top-(--grid-clip-y) left-1/2 grid -translate-x-1/2 grid-cols-[repeat(var(--grid-cols),auto)] gap-(--grid-gap) ${isHandedOff ? '' : 'invisible'}`}
+               >
+                  {Array.from({ length: GRID_CELLS_COUNT }, (_, cell) => (
+                     <li
+                        key={cell}
+                        ref={(element) => {
+                           cellRefs.current[cell] = element
+                        }}
+                        // В эти ячейки на планшете и мобилке никто не приезжает (MOBILE_EMPTY_CELLS) — сетка 2×2 из оставшихся
+                        className={`relative ${FAN_CARD_BOX_CLASS} ${MOBILE_EMPTY_CELLS.includes(cell) ? 'max-tablet:hidden' : ''}`}
+                     >
+                        <StackCard />
+                     </li>
+                  ))}
+               </ul>
+            </div>
          </div>
       </div>
    )
@@ -312,21 +352,31 @@ export default function OurVision() {
    const reveal = { play: isTextInView, instant: isInstant, offset: REVEAL_OFFSET, duration: REVEAL_DURATION }
 
    return (
-      <section aria-labelledby="our-vision-title" className="mb-30 flex items-start gap-16 justify-between px-section">
-         <div>
+      // На планшете текст и панель ещё в ряд, с max-mini-tablet — друг под другом: сначала текст, потом карточки по центру
+      <section
+         aria-labelledby="our-vision-title"
+         className="mb-30 flex items-start justify-between gap-16 px-section max-laptop:justify-start max-laptop:gap-12 max-tablet:mb-24 max-tablet:gap-10 max-mini-tablet:flex-col max-mini-tablet:gap-12 max-mini-tablet:items-center max-mobile:mb-20 max-mobile:gap-10"
+      >
+         {/* На планшете и уже (max-tablet) текст и иконки по центру */}
+         <div className="max-mini-tablet:text-center">
             <div ref={textRef} className="text-custom-black">
-               <div aria-hidden className="mb-6 flex">
+               <div aria-hidden className="mb-6 flex max-mini-tablet:justify-center">
                   <WordsReveal lines={[[{ element: <VisionIconBadge /> }]]} delay={0} {...reveal} />
                </div>
-               <h2 id="our-vision-title" className="mb-5 text-[clamp(32px,3.4vw,52px)] leading-[110%] font-medium tracking-tighter">
+               <h2 id="our-vision-title" className="mb-5 text-[clamp(28px,3.4vw,52px)] leading-[110%] font-medium tracking-tighter">
                   <WordsReveal lines={TITLE_LINES} delay={TITLE_DELAY} stagger={TITLE_STAGGER} {...reveal} />
                </h2>
-               <div className="mb-8 text-[15px] leading-[150%] text-dark-gray">
-                  <WordsReveal lineAs={'p'} lines={DESCRIPTION} delay={DESCRIPTION_DELAY} stagger={DESCRIPTION_STAGGER} {...reveal} />
+               <div className="mb-8 text-[15px] max-mobile:text-[13px] leading-[150%] text-dark-gray">
+                  <div className="max-laptop:hidden">
+                     <WordsReveal lineAs={'p'} lines={DESCRIPTION} delay={DESCRIPTION_DELAY} stagger={DESCRIPTION_STAGGER} {...reveal} />
+                  </div>
+                  <div className="hidden max-laptop:block">
+                     <WordsReveal lineAs={'p'} lines={DESCRIPTION_LAPTOP} delay={DESCRIPTION_DELAY} stagger={DESCRIPTION_STAGGER} {...reveal} />
+                  </div>
                </div>
                <ReadMoreLink play={isTextInView} instant={isInstant} delay={BUTTON_DELAY} />
             </div>
-            <FallingIcons play={isTextInView} instant={isInstant} />
+            <FallingIcons play={isTextInView} instant={isInstant} className="max-tablet:mx-auto" />
          </div>
          <VisionPanel />
       </section>

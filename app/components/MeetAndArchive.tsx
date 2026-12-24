@@ -84,13 +84,18 @@ const TONES = {
 // Задержка между появлением карточек, секунды
 const CARD_STAGGER = 0.15
 
-function ArtCardItem({ icon, title, text, button, tone, index, play, instant }: Card & { index: number; play: boolean; instant: boolean }) {
+function ArtCardItem({ icon, title, text, button, tone, index }: Card & { index: number }) {
    const styles = TONES[tone]
+   // Каждая карточка следит за собой сама: в ряд они попадают в экран вместе (и играют со сдвигом по index),
+   // а в столбик вторая карточка ниже первой и должна появляться, только когда до неё доскроллят
+   const cardRef = useRef<HTMLLIElement>(null)
+   const { isInView: play, isInstant: instant } = useReveal(cardRef, { amount: 0.3 })
 
    return (
       // Картинка и текстовый блок лежат в одной области сетки 'card' друг на друге; текст прижат к низу через self-end
       <motion.li
-         className={`relative grid aspect-[570/645] flex-1 overflow-hidden rounded-[24px] bg-white shadow-[0_4px_24px_rgb(0_0_0/0.06)] [grid-template-areas:'card'] will-change-transform ${styles.card}`}
+         ref={cardRef}
+         className={`relative grid aspect-[570/645] flex-1 overflow-hidden max-tablet:w-full max-tablet:max-w-[570px] max-tablet:flex-none max-mobile:aspect-4/5 rounded-[24px] bg-white shadow-[0_4px_24px_rgb(0_0_0/0.06)] [grid-template-areas:'card'] will-change-transform ${styles.card}`}
          initial={{ opacity: 0, y: CTA_REVEAL_OFFSET }}
          animate={play ? { opacity: 1, y: 0 } : undefined}
          transition={instant ? instantTransition : ctaRevealTransition(index * CARD_STAGGER)}
@@ -98,7 +103,7 @@ function ArtCardItem({ icon, title, text, button, tone, index, play, instant }: 
          <Image
             src={cardImage}
             alt=""
-            sizes="(min-width: 768px) 570px, 100vw"
+            sizes="(max-width: 1023px) min(100vw, 570px), 570px"
             placeholder="blur"
             className="size-full object-cover [grid-area:card]"
          />
@@ -107,25 +112,25 @@ function ArtCardItem({ icon, title, text, button, tone, index, play, instant }: 
          {/* Отступы — дорожки сетки, а не padding: боковые 40px — крайние колонки, нижний 48px — последняя строка,
              строка 24px — зазор между иконкой и заголовком и заодно верхний отступ размытия.
              Поэтому слой размытия растягивается до краёв карточки, а отступы заданы в одном месте */}
-         <div className="isolate grid grid-cols-[40px_1fr_40px] grid-rows-[auto_24px_auto_auto_auto_48px] self-end [grid-area:card] [grid-template-areas:'._icon_.'_'._._.'_'._title_.'_'._text_.'_'._button_.'_'._._.']">
+         <div className="isolate grid grid-cols-[40px_1fr_40px] grid-rows-[auto_24px_auto_auto_auto_48px] self-end [grid-area:card] [grid-template-areas:'._icon_.'_'._._.'_'._title_.'_'._text_.'_'._button_.'_'._._.'] max-mobile:grid-cols-[24px_1fr_24px] max-mobile:grid-rows-[auto_20px_auto_auto_auto_32px]">
             <div aria-hidden className="col-span-full row-[2/-1] -z-10 backdrop-blur-xs mask-[linear-gradient(to_bottom,transparent,black_24px)]" />
 
             <div aria-hidden className="[grid-area:icon]">
                {icon}
             </div>
-            <h3 className="mb-[16px] flex flex-col text-[44px] leading-[100%] font-medium tracking-tighter [grid-area:title]">
+            <h3 className="mb-[16px] flex flex-col text-[44px] leading-[100%] font-medium tracking-tighter [grid-area:title] max-tablet:text-[32px] max-mobile:text-[28px]">
                {title.map((line) => (
                   <span key={line}>{line}</span>
                ))}
             </h3>
-            <div className={`mb-[32px] text-[14px] leading-[150%] [grid-area:text] ${styles.text}`}>
+            <div className={`mb-[32px] text-[14px] text-[12px] leading-[150%] [grid-area:text] max-mobile:mb-[24px] ${styles.text}`}>
                {text.map((line, index) => (
                   <p key={index}>{line}</p>
                ))}
             </div>
             <button
                type="button"
-               className={`w-fit cursor-pointer rounded-full px-[32px] py-[10px] text-[14px] font-medium transition-[scale] duration-300 ease-out [grid-area:button] hover:scale-105 ${styles.button}`}
+               className={`w-fit cursor-pointer rounded-full px-[32px] py-[10px] text-[14px] max-mobile:text-[12px] font-medium transition-[scale] duration-300 ease-out [grid-area:button] hover:scale-105 ${styles.button}`}
             >
                {button}
             </button>
@@ -135,14 +140,11 @@ function ArtCardItem({ icon, title, text, button, tone, index, play, instant }: 
 }
 
 export default function MeetAndArchive() {
-   const listRef = useRef<HTMLUListElement>(null)
-   const { isInView, isInstant } = useReveal(listRef, { amount: 0.3 })
-
    return (
-      <section aria-label="Meet and archive" className="mb-40">
-         <ul ref={listRef} className="flex px-section-wide flex-col items-center gap-[16px] md:flex-row md:items-stretch md:justify-center">
+      <section aria-label="Meet and archive" className="mb-40 max-tablet:mb-32 max-mobile:mb-24">
+         <ul className="flex justify-center gap-[16px] px-section-wide max-tablet:flex-col max-tablet:items-center">
             {CARDS.map((card, index) => (
-               <ArtCardItem key={card.button} {...card} index={index} play={isInView} instant={isInstant} />
+               <ArtCardItem key={card.button} {...card} index={index} />
             ))}
          </ul>
       </section>

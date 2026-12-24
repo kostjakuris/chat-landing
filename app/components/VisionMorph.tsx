@@ -12,6 +12,7 @@ import {
    useTransform,
 } from 'motion/react'
 import { useFanMorph } from '@/app/components/FanMorph'
+import { FAN_CARD_HEIGHT_EM, isMobileHiddenSlot } from '@/app/components/FanningCardStack'
 import { type Offset, progress, useAfterScrollRestore, useRelayout } from '@/app/components/journeyUtils'
 import { useScrollCards } from '@/app/components/useScrollCards'
 
@@ -20,6 +21,11 @@ import { useScrollCards } from '@/app/components/useScrollCards'
 const LADDER_TO_CELL = [0, 1, 1, 2, 3, 4, 5]
 export const GRID_CELLS_COUNT = 6
 const LADDER_SLOTS_COUNT = LADDER_TO_CELL.length
+// На планшете и мобилке (max-tablet) в «лесенке» 4 карточки (isMobileHiddenSlot) — в эти ячейки никто не приезжает,
+// и OurVision их скрывает: оставшиеся 4 ячейки (0, 1, 3, 5) складываются в сетку 2×2
+export const MOBILE_EMPTY_CELLS = Array.from({ length: GRID_CELLS_COUNT }, (_, cell) => cell).filter(
+   (cell) => !LADDER_TO_CELL.some((target, slot) => target === cell && !isMobileHiddenSlot(slot))
+)
 // Вторая слева карточка «лесенки» лишняя: летит вместе с соседкой справа в ту же ячейку и тает в самом конце пути.
 // Карточки одинаковые, поэтому растворение поверх соседки не видно как отдельная карточка
 const VANISHING_SLOT = 1
@@ -49,8 +55,9 @@ const SHADOW_ROOM = 80
 // Сколько обрезать с каждой стороны карточки, стоящей в ячейке: окно карточек панели обрезает крайние ряды и колонки (px).
 // Отрицательное значение — край ячейки внутри окна
 type Inset = { top: number; right: number; bottom: number; left: number }
-// Путь карточки «лесенки» до её ячейки (px) и обрезка в ячейке
-type CellShift = Offset & { clip: Inset }
+// Путь карточки «лесенки» до её ячейки (px), обрезка в ячейке и масштаб: на ноутбуке и планшете панель растянута
+// на всё место рядом с текстом, и карточки в ней крупнее карточек «лесенки»
+type CellShift = Offset & { clip: Inset; scale: number }
 
 type VisionMorphValue = {
    // Окно карточек в панели OurVision (обрезает сетку)
@@ -98,13 +105,20 @@ export function useLadderCard(slot: number, isRaised: boolean) {
       const shift = shifts.get()[slot]
       return shift && !handedOff.get() ? p * shift.y : 0
    })
-   // Обрезка нарастает вместе с путём: в ячейке карточка обрезана ровно как карточки панели, поэтому передача незаметна
+   // Масштаб от левого верхнего угла (originX/originY = 0), поэтому x/y — путь именно этого угла до угла ячейки
+   const scale = useTransform(() => {
+      const p = t.get()
+      const shift = shifts.get()[slot]
+      return shift && !handedOff.get() ? lerp(1, shift.scale, p) : 1
+   })
+   // Обрезка нарастает вместе с путём: в ячейке карточка обрезана ровно как карточки панели, поэтому передача незаметна.
+   // clip-path задаётся до масштабирования, поэтому обрезка ячейки (px экрана) делится на масштаб
    const clipPath = useTransform(() => {
       const p = t.get()
       const shift = shifts.get()[slot]
       const isHandedOff = handedOff.get()
       if (!shift || isHandedOff || p === 0) return 'none'
-      const side = (value: number) => `${lerp(-SHADOW_ROOM, Math.max(-SHADOW_ROOM, value), p)}px`
+      const side = (value: number) => `${lerp(-SHADOW_ROOM, Math.max(-SHADOW_ROOM, value / shift.scale), p)}px`
       const { top, right, bottom, left } = shift.clip
       return `inset(${side(top)} ${side(right)} ${side(bottom)} ${side(left)})`
    })
@@ -120,7 +134,7 @@ export function useLadderCard(slot: number, isRaised: boolean) {
       return (isFlying ? FLYING_Z_INDEX : 0) + (isRaised ? 1 : 0)
    })
 
-   return { x, y, clipPath, opacity, zIndex }
+   return { x, y, scale, originX: 0, originY: 0, clipPath, opacity, zIndex }
 }
 
 // true, пока карточки уехали из «лесенки» в панель (до передачи)
@@ -168,6 +182,8 @@ export default function VisionMorphProvider({ children }: { children: ReactNode 
       // Блок «лесенки» и ячейки сетки не двигаются перестроением, поэтому замеры не зависят от анимации
       const ladderRect = ladder.getBoundingClientRect()
       const windowRect = cardsWindow.getBoundingClientRect()
+      // Высота карточки «лесенки»: блок «лесенки» задаёт шрифт, от которого в em считается карточка
+      const ladderCardHeight = parseFloat(getComputedStyle(ladder).fontSize) * FAN_CARD_HEIGHT_EM
       const next: CellShift[] = []
       for (const [slot, place] of slots.entries()) {
          const cell = cellRefs.current[LADDER_TO_CELL[slot]]
@@ -176,6 +192,7 @@ export default function VisionMorphProvider({ children }: { children: ReactNode 
          next.push({
             x: cellRect.left - (ladderRect.left + place.x),
             y: cellRect.top - (ladderRect.top + place.y),
+            scale: ladderCardHeight > 0 ? cellRect.height / ladderCardHeight : 1,
             clip: {
                top: windowRect.top - cellRect.top,
                right: cellRect.right - windowRect.right,

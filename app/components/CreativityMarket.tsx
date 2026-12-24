@@ -135,28 +135,32 @@ export default function CreativityMarket() {
    return (
       <section
          aria-labelledby="creativity-market-title"
-         className="mb-40 grid px-section gap-x-8 gap-y-6 text-custom-black grid-cols-[minmax(0,1fr)_minmax(0,3fr)] [grid-template-areas:'head_head'_'desc_slider'_'nav_bar']"
+         className="mb-40 grid px-section gap-x-8 gap-y-6 text-custom-black grid-cols-[minmax(0,1fr)_minmax(0,3fr)] [grid-template-areas:'head_head'_'desc_slider'_'nav_bar'] max-tablet:grid-cols-1 max-mini-tablet:text-center max-tablet:[grid-template-areas:'head'_'desc'_'cta'_'slider'_'bar'_'nav']"
          style={{ '--accent': ACCENT } as CSSProperties}
       >
-         <div ref={textRef} className="flex flex-wrap items-end justify-between gap-6 [grid-area:head]">
-            <div>
-               <p className="mb-4 text-xs font-semibold tracking-[0.2em] uppercase">
-                  <WordsReveal lineAs={'none'} lines={EYEBROW_LINES} delay={EYEBROW_DELAY} stagger={EYEBROW_STAGGER} {...reveal} />
-               </p>
-               <h2 id="creativity-market-title" className="flex flex-col text-[clamp(44px,6vw,80px)] leading-[105%] font-medium tracking-tighter">
-                  <WordsReveal lines={TITLE_LINES} delay={TITLE_DELAY} stagger={TITLE_STAGGER} {...reveal} />
-               </h2>
-            </div>
-            <motion.button
-               type="button"
-               className="cursor-pointer rounded-full bg-(--accent) px-8 py-2.5 text-xs font-semibold text-white transition-[scale] duration-300 ease-out will-change-transform hover:scale-105"
-               {...contentReveal}
+         <div ref={textRef} className="[grid-area:head]">
+            <p className="mb-4 text-xs font-semibold tracking-[0.2em] uppercase">
+               <WordsReveal lineAs={'none'} lines={EYEBROW_LINES} delay={EYEBROW_DELAY} stagger={EYEBROW_STAGGER} {...reveal} />
+            </p>
+            <h2
+               id="creativity-market-title"
+               className="flex flex-col text-[clamp(30px,5vw,80px)] leading-[105%] font-medium tracking-tighter max-mini-tablet:items-center"
             >
-               View All
-            </motion.button>
+               <WordsReveal lines={TITLE_LINES} delay={TITLE_DELAY} stagger={TITLE_STAGGER} {...reveal} />
+            </h2>
          </div>
 
-         <div className="text-sm leading-snug [grid-area:desc]">
+         {/* На десктопе кнопка делит ячейку с заголовком и стоит в её правом нижнем углу,
+             на планшете и мобиле — отдельной строкой между описанием и слайдером */}
+         <motion.button
+            type="button"
+            className="cursor-pointer self-end justify-self-end rounded-full bg-(--accent) px-8 py-2.5 text-xs max-mobile:text-[12px] font-semibold text-white transition-[scale] duration-300 ease-out will-change-transform hover:scale-105 [grid-area:head] max-mini-tablet:justify-self-center max-mini-tablet:[grid-area:cta]"
+            {...contentReveal}
+         >
+            View All
+         </motion.button>
+
+         <div className="text-sm max-mobile:text-[12px] leading-snug [grid-area:desc]">
             <WordsReveal lines={DESCRIPTION_LINES} lineAs="p" delay={DESCRIPTION_DELAY} stagger={DESCRIPTION_STAGGER} {...reveal} />
          </div>
 
@@ -165,12 +169,17 @@ export default function CreativityMarket() {
                 --per-view и mr-3 повторяют slidesPerView и spaceBetween, ширина слайда — в SLIDE_STYLE,
                 поэтому слайды сразу стоят как после инициализации. Потом Swiper задаёт те же значения инлайном */}
             <Swiper
-               className="[--per-view:1.3] sm:[--per-view:2.3] lg:[--per-view:3] xl:[--per-view:4]"
+               className="[--per-view:4] max-laptop:[--per-view:3] max-mini-tablet:[--per-view:2]"
                rewind
                speed={SLIDE_SPEED}
-               slidesPerView={1.3}
+               slidesPerView={2}
                spaceBetween={12}
-               breakpoints={{ 640: { slidesPerView: 2.3 }, 1024: { slidesPerView: 3 }, 1280: { slidesPerView: 4 } }}
+               // Swiper сравнивает ключи как min-width, поэтому база — самый узкий экран, а дальше вверх.
+               // Числа — брейкпойнты из globals.css: max-* в Tailwind это width < N, здесь width >= N, диапазоны стыкуются
+               breakpoints={{
+                  769: { slidesPerView: 3 }, // --breakpoint-mini-tablet
+                  1439: { slidesPerView: 4 }, // --breakpoint-laptop
+               }}
                onSwiper={(instance) => {
                   setSwiper(instance)
                   measure(instance)
@@ -193,7 +202,7 @@ export default function CreativityMarket() {
                               src={image}
                               alt=""
                               fill
-                              sizes="(min-width: 1280px) 25vw, (min-width: 640px) 40vw, 75vw"
+                              sizes="(max-width: 768px) 50vw, (max-width: 1022px) 33vw, 25vw"
                               placeholder="blur"
                               className="object-cover"
                            />
@@ -207,13 +216,10 @@ export default function CreativityMarket() {
 
          <div ref={barRef} aria-hidden className="h-0.5 self-center overflow-hidden rounded-full bg-black/5 [grid-area:bar]">
             {/* scaleX от левого края ползунка: при прогрессе 0 он стоит у начала трека, поэтому полоса растёт слева направо */}
-            <motion.div
-               className="h-full origin-left rounded-full bg-custom-black"
-               style={{ width: thumbWidth, x: thumbX, scaleX: barScale }}
-            />
+            <motion.div className="h-full origin-left rounded-full bg-custom-black" style={{ width: thumbWidth, x: thumbX, scaleX: barScale }} />
          </div>
 
-         <div className="flex gap-2 [grid-area:nav]">
+         <div className="flex gap-2 [grid-area:nav] max-tablet:justify-center">
             <button type="button" aria-label="Previous slide" onClick={() => swiper?.slidePrev()} className={navButton}>
                <ArrowIcon direction="prev" />
             </button>

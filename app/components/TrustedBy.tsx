@@ -30,7 +30,7 @@ const revealMask = 'radial-gradient(circle closest-side, #000 calc(var(--reveal)
 const roundButton =
    'flex p-3 cursor-pointer items-center justify-center rounded-full bg-white text-custom-black' +
    ' shadow-[0_1px_4px_rgb(0_0_0/0.08)] transition-[scale color] duration-300 ease-out hover:scale-110' +
-   ' hover:bg-gray-200'
+   ' hover:bg-gray-200 max-mobile:p-2.5'
 
 export default function TrustedBy() {
    const headerRef = useRef<HTMLDivElement>(null)
@@ -81,8 +81,13 @@ export default function TrustedBy() {
    const handleBlur = () => (isFocused.current = false)
 
    return (
-      <section aria-labelledby="trusted-title" className="mb-40 px-section-wide" onFocus={handleFocus} onBlur={handleBlur}>
-         <div ref={headerRef} className="flex items-end justify-between gap-6 mb-20">
+      <section
+         aria-labelledby="trusted-title"
+         className="mb-40 px-section-wide max-tablet:mb-32 max-mini-tablet:px-section max-mobile:mb-24"
+         onFocus={handleFocus}
+         onBlur={handleBlur}
+      >
+         <div ref={headerRef} className="mb-20 flex items-end justify-between gap-6 max-tablet:mb-14 max-mobile:mb-10 max-mobile:gap-4">
             <div>
                <h2 id="trusted-title" className="mb-3 text-[clamp(28px,3vw,40px)] leading-[110%] font-medium tracking-tighter text-custom-black">
                   <WordsReveal
@@ -97,7 +102,7 @@ export default function TrustedBy() {
                      onComplete={() => setIsTitleRevealed(true)}
                   />
                </h2>
-               <div className="text-sm text-custom-black">
+               <div className="text-sm max-mobile:text-[12px] text-custom-black">
                   <WordsReveal
                      lineAs={'p'}
                      lines={['Our growth hackers are experts in the identifying and capitalizing on the most']}
@@ -151,7 +156,7 @@ export default function TrustedBy() {
                      {LOGOS.map((logo) => (
                         <li
                            key={logo}
-                           className="flex w-40 shrink-0 items-center justify-center text-2xl font-semibold tracking-tight text-light-gray md:w-48"
+                           className="flex w-48 shrink-0 items-center justify-center text-2xl font-semibold tracking-tight text-light-gray max-mini-tablet:w-40 max-mini-tablet:text-xl max-mobile:w-28 max-mobile:text-lg"
                         >
                            {logo}
                         </li>

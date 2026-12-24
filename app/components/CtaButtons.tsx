@@ -34,10 +34,13 @@ export default function CtaButtons({
          animate={play ? { opacity: 1, y: 0 } : undefined}
          transition={instant ? instantTransition : ctaRevealTransition(delay)}
       >
-         <button type="button" className={`cursor-pointer rounded-full bg-custom-black px-6 py-3 text-sm font-semibold text-white ${buttonHover}`}>
+         <button
+            type="button"
+            className={`cursor-pointer rounded-full bg-custom-black px-6 py-3 text-sm max-mobile:text-[12px] font-semibold text-white ${buttonHover}`}
+         >
             Join for $9.99/m
          </button>
-         <div className={`px-2 py-3 text-sm font-semibold text-custom-black ${buttonHover}`}>
+         <div className={`px-2 py-3 text-sm max-mobile:text-[12px] font-semibold text-custom-black ${buttonHover}`}>
             <a href="#read-more">Read more</a>
          </div>
       </motion.div>

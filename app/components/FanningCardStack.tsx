@@ -17,10 +17,15 @@ const CARD_COUNT = 7
 // (в долях общего прогресса). Участок пути у всех карточек одинаковой длины
 const MORPH_STAGGER = 0.03
 const MORPH_SPAN = 1 - (CARD_COUNT - 1) * MORPH_STAGGER
+// На планшете и мобилке (max-tablet) веер и «лесенка» ArtMeetsMarket, как веер в Marketplace, — из 4 карточек: места 1, 3, 5
+// «лесенки» скрыты. Остаются 0, 2, 4 и 6 (передняя карточка) — веер по-прежнему от самой дальней до передней
+export const isMobileHiddenSlot = (slot: number) => slot % 2 === 1
+export const MOBILE_HIDDEN_SLOT_CLASS = 'max-tablet:hidden'
 
 // Размер шрифта, от которого в em считается карточка. Один на весь путь карточки:
-// в ArtistsAndBuyers это размер текста блока, в ArtMeetsMarket — размер якоря, куда она прилетает
-export const FAN_CARD_FONT_SIZE_CLASS = 'text-[clamp(26px,3.4vw,48px)]'
+// в ArtistsAndBuyers это размер текста блока, в ArtMeetsMarket — размер якоря, куда она прилетает.
+// Значение по брейкпойнтам — в --fan-card-font-size (globals.css)
+export const FAN_CARD_FONT_SIZE_CLASS = 'text-(length:--fan-card-font-size)'
 // Задаёт --fan-card-height на элементе с FAN_CARD_FONT_SIZE_CLASS
 export const fanCardHeightStyle = { '--fan-card-height': `${FAN_CARD_HEIGHT_EM}em` } as CSSProperties
 // Блок размером с карточку (нужен --fan-card-height от родителя или на самом блоке)
@@ -133,7 +138,10 @@ function StackCardSlot({ depth, phase, isInstant, onStacked }: StackCardSlotProp
    )
 
    return (
-      <motion.li className="absolute inset-0 will-change-transform" style={{ x, y, zIndex }}>
+      <motion.li
+         className={`absolute inset-0 will-change-transform ${isMobileHiddenSlot(slot) ? MOBILE_HIDDEN_SLOT_CLASS : ''}`}
+         style={{ x, y, zIndex }}
+      >
          <motion.div
             custom={{ depth, isInstant } satisfies CardCustom}
             variants={cardVariants}

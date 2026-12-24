@@ -2,6 +2,7 @@
 
 import { type ReactNode, useEffect, useRef } from 'react'
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react'
+import { instantTransition, popTransition } from '@/app/components/transitions'
 import { useReveal } from '@/app/components/useReveal'
 
 // ---------- Иконки ----------
@@ -95,6 +96,11 @@ const SOFT_EDGE = 35
 const RISE_TRANSITION = { duration: 1.4, ease: [0.22, 1, 0.36, 1] } as const
 const REVEAL_TRANSITION = { duration: 2.2, ease: [0.45, 0.05, 0.2, 1] } as const
 
+// Иконки выскакивают от центральной к краям, следом за маской
+const CENTER_INDEX = APPS.findIndex((app) => app.dot === 'active')
+const ICON_DELAY = 0.2
+const ICON_STAGGER = 0.25
+
 // Маска проявляется от центра к краям: непрозрачная середина растёт вместе с прогрессом,
 // по бокам от неё мягкий переход в прозрачность. Пока середина не набрала ширину мягкого края,
 // центр ещё полупрозрачный — иначе на старте он вспыхивал бы сразу в полную силу.
@@ -138,24 +144,35 @@ export default function AppDock() {
    const maskImage = useTransform(reveal, revealMask)
 
    return (
-      <section ref={sectionRef} aria-label="Integrations" className="mb-40 flex justify-center">
+      <section ref={sectionRef} aria-label="Integrations" className="mb-40 flex justify-center max-tablet:mb-32 max-mobile:mb-24">
          {/* Маска режет всё за пределами border-box, поэтому отступы обёртки вмещают тень и торчащую центральную иконку.
              [overflow-anchor:none]: при перезагрузке браузер восстанавливает скролл относительно видимого элемента,
              а док до появления сдвинут вниз на 120px — скролл уезжал вместе с ним. Якорем становится секция */}
+         {/* Весь док в em, поэтому адаптив — это только font-size обёртки по брейкпойнтам.
+             На мобильном боковые отступы обёртки уменьшены, чтобы на 320px она не вылезала за экран */}
          <motion.div
-            className="px-[3em] pt-[3em] pb-[2.5em] text-[clamp(11px,1.15vw,16px)] will-change-transform [overflow-anchor:none]"
+            className="px-[3em] pt-[3em] pb-[2.5em] text-[16px] will-change-transform [overflow-anchor:none] max-laptop:text-[14px] max-tablet:text-[12px] max-mobile:px-[1.5em] max-mobile:text-[11px]"
             style={reduceMotion ? undefined : { y, maskImage, WebkitMaskImage: maskImage }}
          >
             <ul className="flex items-end gap-[0.5em] rounded-[1.1em] border border-white bg-white/80 px-[0.6em] pt-[0.5em] pb-[0.25em] shadow-[0_0.75em_2em_rgb(0_0_0/0.08),0_1px_3px_rgb(0_0_0/0.05)] backdrop-blur-sm">
-               {APPS.map(({ name, size, dot, icon }) => (
+               {APPS.map(({ name, size, dot, icon }, index) => (
                   <li
                      key={name}
                      // Центральная иконка уходит вверх за край панели, не растягивая её по высоте
                      className={`flex flex-col items-center gap-[0.3em] ${size > 4 ? 'mt-[-2.2em]' : ''}`}
                   >
-                     <span role="img" aria-label={name} className="block origin-bottom" style={{ width: `${size}em`, height: `${size}em` }}>
+                     {/* Появление — transform от Motion, наведение — CSS-свойства scale и translate, они складываются */}
+                     <motion.span
+                        role="img"
+                        aria-label={name}
+                        className="block origin-bottom transition-[scale,translate] duration-300 ease-out will-change-transform hover:-translate-y-[0.25em] hover:scale-110"
+                        style={{ width: `${size}em`, height: `${size}em` }}
+                        initial={{ opacity: 0, scale: 0.3, y: '0.8em' }}
+                        animate={isInView ? { opacity: 1, scale: 1, y: '0em' } : undefined}
+                        transition={isInstant ? instantTransition : popTransition(ICON_DELAY + Math.abs(index - CENTER_INDEX) * ICON_STAGGER)}
+                     >
                         {icon}
-                     </span>
+                     </motion.span>
                      <span
                         aria-hidden
                         className={`size-[0.22em] rounded-full ${

@@ -1,14 +1,17 @@
 'use client'
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import WordsReveal, { type RevealLine } from '@/app/components/WordsReveal'
 import ChatBubble from '@/app/components/ChatBubble'
-import FanningCardStack, { FAN_CARD_FONT_SIZE_CLASS, fanCardHeightStyle } from '@/app/components/FanningCardStack'
+import FanningCardStack, { FAN_CARD_FONT_SIZE_CLASS, FAN_CARD_HEIGHT_EM } from '@/app/components/FanningCardStack'
 import { useFanMorph } from '@/app/components/FanMorph'
 import { isAboveViewport, useAfterScrollRestore } from '@/app/components/journeyUtils'
 import { useReveal } from '@/app/components/useReveal'
 
 const MUTED_TEXT = 'text-light-gray'
+
+// Высота карточки стопки в px-единицах, а не в em: шрифт текста (--fan-text-font-size) на ноутбуке и планшетах мельче шрифта карточек
+const textBlockStyle = { '--fan-card-height': `calc(var(--fan-card-font-size) * ${FAN_CARD_HEIGHT_EM})` } as CSSProperties
 
 // Иконки внутри текста: размером со строчную букву и чуть опущены к базовой линии
 const inlineIconClass = 'inline-block size-[0.95em] align-[-0.12em]'
@@ -122,26 +125,32 @@ export default function ArtistsAndBuyers() {
    }, [isInstant, startMorph])
 
    return (
-      <section aria-label="Artists and buyers" className="mb-40 flex flex-col items-center">
-         {/* --fan-card-height — высота карточки из FAN_CARD_HEIGHT_EM, от неё считаются размеры и сдвиги всей стопки.
+      <section aria-label="Artists and buyers" className="mb-40 flex flex-col items-center max-tablet:mb-32 max-mobile:mb-24">
+         {/* --fan-card-height — высота карточки (textBlockStyle), от неё считаются размеры и сдвиги всей стопки.
+             Шрифт блока — шрифт текста (--fan-text-font-size), карточки считаются от своего (FAN_CARD_FONT_SIZE_CLASS на стопке).
+             em и lh ниже — от шрифта текста.
              --cards-bottom-from-text-top — где кончается стопка: базовая линия второй строки
              (низ двух строк 2lh минус расстояние от базовой линии до низа строки, оно зависит только от шрифта).
              Отступ сверху резервирует место под стопку: самая дальняя карточка выступает над низом стопки
              примерно на 1.5 высоты карточки (сама карточка + 6 шагов по 8%) */}
          <div
             ref={introTextRef}
-            style={fanCardHeightStyle}
-            className={`relative mb-12 mt-[calc(var(--fan-card-height)*1.55-var(--cards-bottom-from-text-top))] [--cards-bottom-from-text-top:calc(2lh-0.25em)] text-center ${FAN_CARD_FONT_SIZE_CLASS} leading-[125%] font-medium tracking-tighter text-custom-black`}
+            style={textBlockStyle}
+            className={`relative mb-12 max-mobile:mb-8 mt-[calc(var(--fan-card-height)*1.55-var(--cards-bottom-from-text-top))] [--cards-bottom-from-text-top:calc(2lh-0.25em)] text-center text-(length:--fan-text-font-size) leading-[125%] font-medium tracking-tighter text-custom-black`}
          >
             {/* Передняя карточка ровной стопки стоит низом на базовой линии второй строки и растёт вверх.
                 По горизонтали — по центру текста и левее на 10.67% своей ширины (шаг стопки), чтобы стопка, уходящая вправо, была по центру */}
-            {/* При скролле вниз карточки веера перестраиваются в «лесенку» ArtMeetsMarket (FanMorphProvider) */}
-            <FanningCardStack
-               play={isPlaying}
-               instant={isInstant}
-               onFanStart={startMorph}
-               className="bottom-[calc(100%-var(--cards-bottom-from-text-top))] left-1/2 z-10 translate-x-[-60.67%]"
-            />
+            {/* При скролле вниз карточки веера перестраиваются в «лесенку» ArtMeetsMarket (FanMorphProvider).
+                Обёртка ставит стопку на место в шрифте текста (--cards-bottom-from-text-top считается от него),
+                а сама стопка — в шрифте карточек: от него в em считаются её сдвиги */}
+            <div className="absolute bottom-[calc(100%-var(--cards-bottom-from-text-top))] left-1/2 z-10">
+               <FanningCardStack
+                  play={isPlaying}
+                  instant={isInstant}
+                  onFanStart={startMorph}
+                  className={`bottom-0 left-0 translate-x-[-60.67%] ${FAN_CARD_FONT_SIZE_CLASS}`}
+               />
+            </div>
 
             <ChatBubble
                text="@alician"
@@ -151,7 +160,7 @@ export default function ArtistsAndBuyers() {
                instant={isInstant}
                delay={0.5}
                rotate={-6}
-               className="bottom-[calc(100%+13px)] left-[18%] z-20"
+               className="bottom-[calc(100%+13px)] left-[18%] z-20 max-mobile:left-0"
             />
             <ChatBubble
                text="@andrea"

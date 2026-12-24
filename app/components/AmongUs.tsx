@@ -115,7 +115,11 @@ export default function AmongUs() {
    })
 
    return (
-      <section ref={sectionRef} aria-labelledby="among-us-title" className="full-bleed relative mb-40 overflow-clip [--card:clamp(56px,6.6vw,96px)]">
+      <section
+         ref={sectionRef}
+         aria-labelledby="among-us-title"
+         className="full-bleed relative mb-40 overflow-clip [--card:clamp(56px,6.6vw,96px)] [--text-gap:24px] max-tablet:mb-32 max-mobile:mb-24 max-mobile:[--card:48px] max-mobile:[--text-gap:16px]"
+      >
          <div ref={probeRef} aria-hidden className="invisible absolute w-(--card) aspect-square" />
 
          <ul aria-hidden className="pointer-events-none absolute inset-0">
@@ -135,19 +139,22 @@ export default function AmongUs() {
             ))}
          </ul>
 
-         {/* Отступы = высота полосы с карточками (карточка + размах волны) + зазор до текста */}
+         {/* Отступы = высота полосы с карточками (карточка + размах волны) + зазор до текста (--text-gap) */}
          <div
             ref={textRef}
-            className="relative flex flex-col items-center text-center text-custom-black"
-            style={{ paddingBlock: `calc(var(--card) * ${1 + 2 * AMPLITUDE} + 24px)` }}
+            className="relative flex flex-col items-center text-center text-custom-black max-tablet:px-4"
+            style={{ paddingBlock: `calc(var(--card) * ${1 + 2 * AMPLITUDE} + var(--text-gap))` }}
          >
-            <div aria-hidden className="mb-6 flex">
+            <div aria-hidden className="mb-6 flex max-mobile:mb-4">
                <WordsReveal lines={[[{ element: <CommunityIconBadge /> }]]} delay={0} {...reveal} />
             </div>
-            <h2 id="among-us-title" className="mb-5 flex flex-col text-[clamp(36px,4.4vw,64px)] leading-[110%] font-medium tracking-tighter">
+            <h2
+               id="among-us-title"
+               className="mb-5 flex flex-col text-[clamp(30px,4vw,64px)] leading-[110%] font-medium tracking-tighter max-mobile:mb-4 max-mobile:text-[32px]"
+            >
                <WordsReveal lines={TITLE_LINES} delay={TITLE_DELAY} stagger={TITLE_STAGGER} {...reveal} />
             </h2>
-            <div className="flex flex-col text-sm leading-[150%]">
+            <div className="flex flex-col text-sm max-mobile:text-[12px] leading-[150%]">
                <WordsReveal lineAs={'p'} lines={DESCRIPTION_LINES} delay={DESCRIPTION_DELAY} stagger={DESCRIPTION_STAGGER} {...reveal} />
             </div>
          </div>

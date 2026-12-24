@@ -1,10 +1,10 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { type CSSProperties, useRef, useState } from 'react'
 import Image from 'next/image'
 import { motion, type Transition } from 'motion/react'
 import ChatBubble from '@/app/components/ChatBubble'
-import { instantTransition } from '@/app/components/transitions'
+import { instantTransition, popTransition } from '@/app/components/transitions'
 import { useReveal } from '@/app/components/useReveal'
 import cardImage from '@/public/card.jpg'
 
@@ -72,8 +72,13 @@ const HERO_START_WIDTH = '(100% + 2 * var(--spacing-section-wide))'
 const SPREAD_TRANSITION = { duration: 1.1, ease: [0.22, 1, 0.36, 1] } as const
 const SPREAD_STAGGER = 0.1
 const HIDDEN_SCALE = 0.6
+// На планшете и мобилке (max-tablet) веера нет: центральная карточка одна и выезжает снизу.
+// Прогресс --rise (0 → 1) живёт на li карточки и наследуется ею; на десктопе классы с --rise не действуют
+const RISE_TRANSITION = { duration: 0.8, ease: [0.22, 1, 0.36, 1] } as const
 // Проявление Like и подписи после того, как сетка разъехалась
 const OVERLAY_TRANSITION: Transition = { duration: 0.5, ease: 'easeOut' }
+// Like выскакивает сразу, подпись @artist — следом за ним
+const BUBBLE_DELAY = 0.15
 
 const ACCENT = '#d4471c'
 
@@ -82,30 +87,35 @@ type Phase = 'shrink' | 'spread' | 'done'
 
 export default function ArtistWall() {
    const blockRef = useRef<HTMLDivElement>(null)
+   const firstCardRef = useRef<HTMLLIElement>(null)
    const { isInView, isInstant } = useReveal(blockRef, { margin: TRIGGER_MARGIN })
+   // Веер скрыт классом max-tablet:hidden — по нему и узнаём режим, не дублируя брейкпойнт в JS
+   const isCompact = () => !!firstCardRef.current && getComputedStyle(firstCardRef.current).display === 'none'
    const [animatedPhase, setPhase] = useState<Phase>('shrink')
    // Пришёл в экран сверху (скролл вверх) — сразу конечное состояние, все переходы мгновенные
    const phase = isInstant ? 'done' : animatedPhase
 
    const isSpread = phase === 'spread' || phase === 'done'
    const isDone = phase === 'done'
-   const overlayReveal = {
-      initial: { opacity: 0, y: 8 },
-      animate: isDone ? { opacity: 1, y: 0 } : undefined,
-      transition: isInstant ? instantTransition : OVERLAY_TRANSITION,
-   } as const
+   const overlayTransition = isInstant ? instantTransition : OVERLAY_TRANSITION
 
    return (
-      <section aria-label="Featured artists" className="mb-40 ">
+      <section aria-label="Featured artists" className="mb-40 max-tablet:mb-20">
          {/* Карточки и центральная карточка исключены из scroll anchoring ([overflow-anchor:none]): при перезагрузке
              браузер привязывает восстановленный скролл к видимому элементу и подкручивает страницу, когда тот сдвигается.
              Анимированные элементы меняют размер и положение, и скролл уезжал вслед за ними.
-             Якорем становится сам список — его размер задан пропорциями и не меняется */}
-         <ul ref={blockRef as never} className="relative mx-section-wide" style={{ aspectRatio: `100 / ${BLOCK_HEIGHT}` }}>
-            {CARDS.map(({ key, ring, style, fromX, fromY }) => (
+             Якорем становится сам список — его размер задан пропорциями и не меняется.
+             Пропорции — через переменную, чтобы на max-tablet их снял класс (inline aspect-ratio класс не перебил бы) */}
+         <ul
+            ref={blockRef as never}
+            className="relative mx-section-wide aspect-(--wall-aspect) max-tablet:aspect-auto"
+            style={{ '--wall-aspect': `100 / ${BLOCK_HEIGHT}` } as CSSProperties}
+         >
+            {CARDS.map(({ key, ring, style, fromX, fromY }, index) => (
                <motion.li
                   key={key}
-                  className="absolute will-change-transform [overflow-anchor:none]"
+                  ref={index === 0 ? firstCardRef : undefined}
+                  className="absolute will-change-transform [overflow-anchor:none] max-tablet:hidden"
                   style={style}
                   initial={{ x: fromX, y: fromY, scale: HIDDEN_SCALE, opacity: 0 }}
                   animate={isSpread ? { x: 0, y: 0, scale: 1, opacity: 1 } : undefined}
@@ -116,16 +126,29 @@ export default function ArtistWall() {
                </motion.li>
             ))}
 
-            <li className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center [overflow-anchor:none]">
+            <motion.li
+               className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center [overflow-anchor:none] max-tablet:static"
+               initial={{ '--rise': 0 }}
+               animate={isInView ? { '--rise': 1 } : undefined}
+               transition={isInstant ? instantTransition : RISE_TRANSITION}
+               onAnimationComplete={() => {
+                  if (isCompact()) setPhase('done')
+               }}
+            >
                <motion.div
                   // Фон занимает всю сетку по номерам линий, Like и подпись — свои области поверх него.
                   // overflow-hidden обрезает размытие подписи по скруглению карточки.
-                  // shrink-0: на старте карточка шире своего li, иначе flex сжал бы её обратно до ширины веера
-                  className="pointer-events-auto relative grid shrink-0 grid-cols-[1fr_auto] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-3xl shadow-[0_20px_56px_rgb(0_0_0/0.12)] will-change-[width,height] [grid-template-areas:'._like'_'._.'_'footer_footer'] lg:rounded-[40px]"
-                  style={{
-                     width: mixShrink(HERO_START_WIDTH, `${HERO_WIDTH}%`),
-                     height: mixShrink('100%', HERO_HEIGHT),
-                  }}
+                  // shrink-0: на старте карточка шире своего li, иначе flex сжал бы её обратно до ширины веера.
+                  // Размеры идут через переменные, чтобы на max-tablet их перебили классы: там карточка статична
+                  // и держит пропорции HERO, а --shrink ни на что не влияет. min-h-0 снимает минимальную высоту по контенту,
+                  // иначе картинка растянула бы карточку сверх aspect-ratio
+                  className="pointer-events-auto relative grid h-(--hero-h) w-(--hero-w) shrink-0 grid-cols-[1fr_auto] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden rounded-3xl shadow-[0_20px_56px_rgb(0_0_0/0.12)] will-change-[width,height] [grid-template-areas:'._like'_'._.'_'footer_footer'] lg:rounded-[40px] max-tablet:aspect-[100/124] max-tablet:h-auto max-tablet:min-h-0 max-tablet:w-[60%] max-tablet:translate-y-[calc((1_-_var(--rise))_*_48px)] max-tablet:opacity-(--rise) max-tablet:will-change-[opacity,translate] max-mini-tablet:w-[75%] max-mobile:w-full"
+                  style={
+                     {
+                        '--hero-w': mixShrink(HERO_START_WIDTH, `${HERO_WIDTH}%`),
+                        '--hero-h': mixShrink('100%', HERO_HEIGHT),
+                     } as CSSProperties
+                  }
                   initial={{ '--shrink': 0 }}
                   animate={isInView ? { '--shrink': 1 } : undefined}
                   transition={isInstant ? instantTransition : SHRINK_TRANSITION}
@@ -147,7 +170,10 @@ export default function ArtistWall() {
                   <motion.button
                      type="button"
                      className="m-4 flex cursor-pointer [grid-area:like] items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-custom-black transition-[scale] duration-300 ease-out will-change-transform hover:scale-105"
-                     {...overlayReveal}
+                     style={{ transformOrigin: '100% 0%' }}
+                     initial={{ opacity: 0, scale: 0.3, rotate: 8 }}
+                     animate={isDone ? { opacity: 1, scale: 1, rotate: 0 } : undefined}
+                     transition={isInstant ? instantTransition : popTransition()}
                   >
                      <svg viewBox="0 0 24 24" className="size-3 fill-current" aria-hidden>
                         <path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.1 5.3 3 1.7-1.9 3.2-3 5.3-3 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21Z" />
@@ -161,7 +187,7 @@ export default function ArtistWall() {
                      className="flex items-center gap-3 px-5 pt-8 pb-5 text-white backdrop-blur-[2px] [grid-area:footer] [mask-image:linear-gradient(to_bottom,transparent,black_40%)]"
                      initial={{ opacity: 0 }}
                      animate={isDone ? { opacity: 1 } : undefined}
-                     transition={overlayReveal.transition}
+                     transition={overlayTransition}
                   >
                      <div className="relative size-9 shrink-0 overflow-hidden rounded-lg">
                         <Image src={cardImage} alt="" fill className="object-cover" />
@@ -179,10 +205,11 @@ export default function ArtistWall() {
                      rotate={-10}
                      show={isDone}
                      instant={isInstant}
+                     delay={BUBBLE_DELAY}
                      className="top-[34%] left-[10%] px-3"
                   />
                </motion.div>
-            </li>
+            </motion.li>
          </ul>
       </section>
    )

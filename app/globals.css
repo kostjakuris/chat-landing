@@ -10,6 +10,38 @@
 }
 
 :root {
+  /* Отступы секций по брейкпойнтам. Внутри @theme @media нельзя, поэтому переопределяем переменные здесь;
+     @variant берёт те же значения, что и max-* утилиты, без расхождения на 1px */
+
+  /* Размер карточек вееров. --fan-card-font-size — шрифт, от которого в em считается карточка стопки
+     (ArtistsAndBuyers → ArtMeetsMarket → OurVision), --art-card-size — ширина ArtCard (Marketplace, CardsAccordion).
+     --fan-text-font-size — текст ArtistsAndBuyers под стопкой: на десктопе и мобилке он одного размера с карточками,
+     а на ноутбуке и планшетах карточки стопки чуть крупнее текста */
+  --fan-card-font-size: clamp(26px, 3.4vw, 48px);
+  --fan-text-font-size: clamp(26px, 3.4vw, 48px);
+  --art-card-size: clamp(120px, 15vw, 220px);
+
+  @variant max-laptop {
+    --fan-card-font-size: clamp(26px, 3.8vw, 48px);
+  }
+  @variant max-tablet {
+    --spacing-section: 20px;
+    --spacing-section-wide: 40px;
+    --fan-card-font-size: clamp(30px, 4.6vw, 48px);
+    --fan-text-font-size: clamp(26px, 4vw, 48px);
+    --art-card-size: clamp(120px, 18vw, 220px);
+  }
+  @variant max-mini-tablet {
+    --spacing-section: 14px;
+    --spacing-section-wide: 28px;
+  }
+  @variant max-mobile {
+    /* На мобилке карточки стопки прежнего размера — как текст */
+    --fan-card-font-size: 26px;
+    /* 0px, а не 0: переменная идёт в calc(100% + ...), где безразмерный 0 делает выражение невалидным */
+    --spacing-section: 0px;
+    --spacing-section-wide: 0px;
+  }
 }
 
 @layer utilities {
@@ -59,6 +91,9 @@
     --w: 1400px;
     --m: 0px;
     --p: 16px;
+    @variant max-mini-tablet {
+      --p: 12px;
+    }
     margin-inline: max(var(--m), 50cqw - var(--w) / 2);
     padding-inline: var(--p);
   }
@@ -73,10 +108,26 @@
 /* html — контейнер для единиц cqw */
 html {
   container-type: inline-size;
+  /* Отступ под sticky-хедер, чтобы при переходе по якорю начало секции не пряталось под ним */
+  scroll-padding-top: 100px;
+}
+
+/* Плавный скролл к секциям по якорным ссылкам; отключается, если пользователь просит меньше анимаций */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* На мобилке хедер ниже (py-5 вместо py-8) */
+html {
+  @variant max-mobile {
+    scroll-padding-top: 76px;
+  }
 }
 
 @theme {
-  --main-background: #f7f7f8;
+  --color-main-background: #f7f7f8;
   --color-custom-black: #1a1a1a;
   --color-dark-gray: #4a4a4f;
   --color-light-gray: #9a9aa2;
@@ -87,6 +138,12 @@ html {
   --spacing-section: 26px;
   --spacing-section-wide: 52px;
 
+  /* Брейкпойнты для адаптива */
+  --breakpoint-mobile: 479px;
+  --breakpoint-mini-tablet: 769px;
+  --breakpoint-tablet: 1023px;
+  --breakpoint-laptop: 1439px;
+
   /* Бегущая строка: дорожка из двух одинаковых наборов сдвигается на один набор и начинает заново */
   --animate-marquee: marquee 40s linear infinite;
   @keyframes marquee {
@@ -96,7 +153,7 @@ html {
   }
 }
 body {
-  background-color: var(--main-background);
+  background-color: var(--color-main-background);
   font-family: var(--font-sans), sans-serif;
 }
 

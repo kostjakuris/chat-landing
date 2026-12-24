@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { motion, useMotionValueEvent, useTransform, type Transition } from 'motion/react'
 import ArtCard, { CARD_WIDTH_CLASS } from '@/app/components/ArtCard'
 import ChatBubble from '@/app/components/ChatBubble'
@@ -13,16 +13,45 @@ const LEAD_SLOT = CARDS_COUNT - 1
 const START_ROTATE = -12
 const END_ROTATE = 7
 const MID_ROTATE = (START_ROTATE + END_ROTATE) / 2
-const STEP = 65
 const CENTER_SLOT = (CARDS_COUNT - 1) / 2
 const SPREAD_THRESHOLD = 2
 // Порог прогресса сворачивания, после которого прячем бабблы
 const COLLAPSED_THRESHOLD = 0.05
 
-const slotOffset = (slot: number) => `${(slot - CENTER_SLOT) * STEP}%`
+// Смещение места в веере в долях ширины карточки
+const slotShare = (slot: number, step: number) => ((slot - CENTER_SLOT) * step) / 100
+const slotOffset = (slot: number, step: number) => `${slotShare(slot, step) * 100}%`
 const SLOT_ROTATES = [-12, -8, -5, 0, 3, 5, END_ROTATE]
-const SLOT_OFFSETS_Y = [30, -20, -12, -12, -13, -5, 0]
+
+// Раскладка веера: step — шаг между соседними местами (в % ширины карточки), offsetsY — сдвиг каждого места по Y (px)
+type FanLayout = { step: number; offsetsY: readonly number[] }
+const DESKTOP_LAYOUT: FanLayout = { step: 65, offsetsY: [30, -20, -12, -12, -13, -5, 0] }
+// На планшете и мобилке видна каждая вторая карточка, поэтому соседние видимые стоят через 2 шага.
+// Шаг мельче, чтобы 4 карточки сильно перекрывались и складывались в веер: между видимыми — 45% ширины.
+// Левая карточка не опущена, как на десктопе, а стоит почти вровень с ведущей — края веера на одной высоте
+const COMPACT_LAYOUT: FanLayout = { step: 22.5, offsetsY: [2, -20, -12, -12, -13, -5, 0] }
 const BUBBLE_DELAY = 0.7
+// На планшете и мобилке (max-tablet) веер, как в Marketplace, — из 4 карточек: каждая вторая задняя скрыта.
+// Остаются 0, 2, 4 и ведущая (6) — веер по-прежнему симметричен относительно центра
+const isMobileHiddenSlot = (slot: number) => slot % 2 === 1
+const COPLIN_SLOT = 1
+// Слот @coplin на планшете и мобилке скрыт, поэтому там баббл висит на соседней карточке справа
+const COPLIN_MOBILE_SLOT = 2
+
+// Тот же брейкпойнт, что max-tablet (--breakpoint-tablet в globals.css): на нём скрываются карточки isMobileHiddenSlot
+const COMPACT_MEDIA_QUERY = '(width < 1023px)'
+const subscribeCompact = (onChange: () => void) => {
+   const media = window.matchMedia(COMPACT_MEDIA_QUERY)
+   media.addEventListener('change', onChange)
+   return () => media.removeEventListener('change', onChange)
+}
+// Раскладка веера под текущую ширину экрана. На сервере — десктопная: до раскрытия карточки всё равно стоят в центре
+const useFanLayout = () =>
+   useSyncExternalStore(
+      subscribeCompact,
+      () => (window.matchMedia(COMPACT_MEDIA_QUERY).matches ? COMPACT_LAYOUT : DESKTOP_LAYOUT),
+      () => DESKTOP_LAYOUT
+   )
 
 // Перед появлением ведущей карточки — пауза на восстановление скролла (useAfterScrollRestore).
 // Задержки отсчитываются от конца паузы
@@ -54,11 +83,21 @@ type Phase = 'idle' | 'intro' | 'spread'
 // 3. motion.div вокруг ArtCard — компенсация поворота и затухание.
 // Смещения и повороты разнесены по разным слоям, потому что поворот внешнего слоя
 // повернул бы и смещение внутреннего, и карточки съехали бы мимо центра.
-function CollapsingCard({ slot, children }: { slot: number; children: (card: ReactNode) => ReactNode }) {
+function CollapsingCard({
+   slot,
+   layout,
+   className = '',
+   children,
+}: {
+   slot: number
+   layout: FanLayout
+   className?: string
+   children: (card: ReactNode) => ReactNode
+}) {
    const { collapse, landed, travelX, travelY, cardSize, leadHandedOff } = useCardsJourney()
    const isLead = slot === LEAD_SLOT
    // Смещение карточки в раскрытом веере в долях ширины карточки (как в slotOffset, только не в %)
-   const spreadShare = ((slot - CENTER_SLOT) * STEP) / 100
+   const spreadShare = slotShare(slot, layout.step)
 
    // Полёт и сворачивание проигрываются один раз: с момента приземления ведущей карточки в Marketplace (landed)
    // задние карточки (к этому моменту погасшие) возвращаются в Showcase, и веер там навсегда остаётся раскрытым
@@ -86,7 +125,7 @@ function CollapsingCard({ slot, children }: { slot: number; children: (card: Rea
    const y = useTransform(() => {
       const { c, isFlying } = journey()
       const travel = travelY.get()
-      return -SLOT_OFFSETS_Y[slot] * c + (isFlying ? travel : 0)
+      return -layout.offsetsY[slot] * c + (isFlying ? travel : 0)
    })
    // Поворот компенсирует наклон из веера, чтобы свёрнутая карточка стояла ровно
    const rotate = useTransform(() => -SLOT_ROTATES[slot] * journey().c)
@@ -98,7 +137,7 @@ function CollapsingCard({ slot, children }: { slot: number; children: (card: Rea
 
    return (
       <motion.li
-         className={`relative ${CARD_WIDTH_CLASS} will-change-transform [grid-area:1/1]`}
+         className={`relative ${CARD_WIDTH_CLASS} will-change-transform [grid-area:1/1] ${className}`}
          style={{ zIndex: isLead ? LEAD_Z_INDEX : slot + 1, x, y }}
       >
          {children(
@@ -121,6 +160,7 @@ export default function CardsAccordion({ onSpreadStart }: { onSpreadStart?: (isO
    // onUpdate может вызвать startSpread ещё пару кадров до ре-рендера — раскрытие запускается один раз
    const isSpreadStartedRef = useRef(false)
    const isSpread = phase === 'spread'
+   const layout = useFanLayout()
    // После приземления веер статичен, поэтому бабблы задних карточек видны всегда.
    // Баббл ведущей — только когда она снова в Showcase: до передачи она стоит в Marketplace
    const showBubbles = isSpread && (isLanded || !isCollapsed)
@@ -155,17 +195,17 @@ export default function CardsAccordion({ onSpreadStart }: { onSpreadStart?: (isO
       // долетев до правой части веера в Marketplace, обрезалась бы по краю этого контейнера
       <ul ref={originRef} className="full-bleed mb-13 pt-8 grid place-items-center overflow-x-clip">
          {Array.from({ length: CARDS_COUNT - 1 }, (_, slot) => (
-            <CollapsingCard key={slot} slot={slot}>
+            <CollapsingCard key={slot} slot={slot} layout={layout} className={isMobileHiddenSlot(slot) ? 'max-tablet:hidden' : ''}>
                {(card) => (
                   <motion.div
                      aria-hidden={!isSpread}
                      className="relative will-change-transform"
                      initial={{ x: 0, opacity: 0, rotate: MID_ROTATE }}
-                     animate={isSpread ? { x: slotOffset(slot), y: SLOT_OFFSETS_Y[slot], opacity: 1, rotate: SLOT_ROTATES[slot] } : undefined}
+                     animate={isSpread ? { x: slotOffset(slot, layout.step), y: layout.offsetsY[slot], opacity: 1, rotate: SLOT_ROTATES[slot] } : undefined}
                      transition={isSpreadOffscreen ? instantTransition : spreadTransition((CARDS_COUNT - 1 - slot) * 0.02)}
                   >
                      {card}
-                     {slot === 1 && (
+                     {(slot === COPLIN_SLOT || slot === COPLIN_MOBILE_SLOT) && (
                         <ChatBubble
                            text="@coplin"
                            color="#3b6cf6"
@@ -173,7 +213,7 @@ export default function CardsAccordion({ onSpreadStart }: { onSpreadStart?: (isO
                            show={showBubbles}
                            instant={isSpreadOffscreen}
                            delay={BUBBLE_DELAY}
-                           className="bottom-[calc(100%+24px)] left-[15%]"
+                           className={`bottom-[calc(100%+24px)] left-[15%] ${slot === COPLIN_SLOT ? '' : 'hidden max-tablet:block'}`}
                            rotate={6}
                         />
                      )}
@@ -182,7 +222,7 @@ export default function CardsAccordion({ onSpreadStart }: { onSpreadStart?: (isO
             </CollapsingCard>
          ))}
          {/* Ведущая карточка: сверху всех, именно она остаётся после сворачивания и летит в Marketplace */}
-         <CollapsingCard slot={LEAD_SLOT}>
+         <CollapsingCard slot={LEAD_SLOT} layout={layout}>
             {(card) => (
                <motion.div
                   className="relative will-change-transform"
@@ -191,7 +231,7 @@ export default function CardsAccordion({ onSpreadStart }: { onSpreadStart?: (isO
                      phase === 'idle'
                         ? undefined
                         : {
-                             x: isSpread ? slotOffset(LEAD_SLOT) : 0,
+                             x: isSpread ? slotOffset(LEAD_SLOT, layout.step) : 0,
                              y: 0,
                              opacity: 1,
                              rotate: isSpread ? END_ROTATE : MID_ROTATE,
