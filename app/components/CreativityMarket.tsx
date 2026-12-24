@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import Image, { type StaticImageData } from 'next/image'
 import { animate, motion, useMotionValue, useTransform } from 'motion/react'
 import { Swiper, SwiperSlide } from 'swiper/react'
@@ -41,7 +41,8 @@ const TITLE_DELAY = EYEBROW_DELAY + 3 * EYEBROW_STAGGER
 const DESCRIPTION_DELAY = TITLE_DELAY + 3 * TITLE_STAGGER
 // Кнопка View All и слайдер появляются вместе с описанием
 const CONTENT_DELAY = DESCRIPTION_DELAY
-// Полоса прогресса заполняется слева направо до текущей позиции ползунка, пока слайдер поднимается
+// Полоса прогресса заполняется слева направо до текущей позиции ползунка, пока слайдер поднимается.
+// Задержка считается от начала появления секции; если полоса попала в экран позже, ждёт только остаток
 const BAR_FILL_DELAY = CONTENT_DELAY + 0.3
 const BAR_FILL_DURATION = 1.2
 const BAR_FILL_EASE = [0.25, 1, 0.5, 1] as const
@@ -74,6 +75,7 @@ const navButton =
 export default function CreativityMarket() {
    const textRef = useRef<HTMLDivElement>(null)
    const sliderRef = useRef<HTMLDivElement>(null)
+   const barRef = useRef<HTMLDivElement>(null)
    const textReveal = useReveal(textRef, { amount: 0.6 })
    // После перезагрузки браузер восстанавливает скролл, и заголовок может оказаться выше вьюпорта,
    // а слайдер — уже на экране. Поэтому запускаем появление и по видимости самого слайдера
@@ -82,6 +84,9 @@ export default function CreativityMarket() {
    // Если первая из двух частей пришла снизу, анимация уже идёт: вторая, пришедшая сверху, её не перезапускает и не обрывает
    // (цель анимации та же). Поэтому достаточно, чтобы сверху пришла хотя бы одна
    const isInstant = textReveal.isInstant || sliderReveal.isInstant
+   // Полоса стоит под слайдером и попадает в экран позже него: заполняем её только по её собственной видимости,
+   // иначе при скролле вниз анимация успевает проиграть за нижним краем экрана
+   const barReveal = useReveal(barRef, { margin: '0px 0px -10% 0px' })
    const reveal = { play: isRevealed, instant: isInstant, offset: REVEAL_OFFSET, duration: REVEAL_DURATION }
    const contentReveal = {
       initial: { opacity: 0, y: CTA_REVEAL_OFFSET },
@@ -104,6 +109,28 @@ export default function CreativityMarket() {
    const measure = (instance: SwiperInstance) => {
       thumbFraction.set(instance.virtualSize > 0 ? Math.min(1, instance.size / instance.virtualSize) : 1)
    }
+
+   // Заполнение полосы: scaleX от 0 до 1, когда секция уже появляется и сама полоса в экране
+   const barScale = useMotionValue(0)
+   // Момент старта появления секции — от него отсчитывается BAR_FILL_DELAY
+   const revealedAt = useRef<number | null>(null)
+   const isBarInstant = isInstant || barReveal.isInstant
+
+   useEffect(() => {
+      if (!isRevealed) return
+      revealedAt.current ??= performance.now()
+      // Уже заполнена или заполняется: поздний приход второй части секции анимацию не перезапускает
+      if (!barReveal.isInView || barScale.isAnimating() || barScale.get() === 1) return
+      if (isBarInstant) {
+         barScale.set(1)
+         return
+      }
+      const elapsed = (performance.now() - revealedAt.current) / 1000
+      animate(barScale, 1, { duration: BAR_FILL_DURATION, ease: BAR_FILL_EASE, delay: Math.max(0, BAR_FILL_DELAY - elapsed) })
+   }, [isRevealed, isBarInstant, barReveal.isInView, barScale])
+
+   // Останавливаем заполнение при размонтировании
+   useEffect(() => () => barScale.stop(), [barScale])
 
    return (
       <section
@@ -178,14 +205,11 @@ export default function CreativityMarket() {
             </Swiper>
          </motion.div>
 
-         <div aria-hidden className="h-0.5 self-center overflow-hidden rounded-full bg-black/5 [grid-area:bar]">
+         <div ref={barRef} aria-hidden className="h-0.5 self-center overflow-hidden rounded-full bg-black/5 [grid-area:bar]">
             {/* scaleX от левого края ползунка: при прогрессе 0 он стоит у начала трека, поэтому полоса растёт слева направо */}
             <motion.div
                className="h-full origin-left rounded-full bg-custom-black"
-               style={{ width: thumbWidth, x: thumbX }}
-               initial={{ scaleX: 0 }}
-               animate={isRevealed ? { scaleX: 1 } : undefined}
-               transition={isInstant ? instantTransition : { duration: BAR_FILL_DURATION, ease: BAR_FILL_EASE, delay: BAR_FILL_DELAY }}
+               style={{ width: thumbWidth, x: thumbX, scaleX: barScale }}
             />
          </div>
 

@@ -47,6 +47,9 @@ export type ScrollCards = {
    end: MotionValue<number | null>
    // scrollY фиксации для lock.at = 'scroll'. Записывает провайдер по своим замерам
    lockScroll: MotionValue<number | null>
+   // scrollY, раньше которого путь не начинается, даже если веер уже раскрылся. null — без ограничения.
+   // Записывает провайдер по своим замерам
+   startFloor: MotionValue<number | null>
    // Прогресс перехода 0..1, который видят карточки. До фиксации повторяет скролл, после — доводится до 1
    progress: MotionValue<number>
    // true с момента фиксации: дальше от скролла ничего не зависит. Необратимо
@@ -72,6 +75,7 @@ export function useScrollCards({ originRef, spring, lock, lockTransition, reduce
    const startScroll = useMotionValue<number | null>(null)
    const end = useMotionValue<number | null>(null)
    const lockScroll = useMotionValue<number | null>(null)
+   const startFloor = useMotionValue<number | null>(null)
    const progress = useMotionValue(0)
    const locked = useMotionValue(false)
    const [isHandedOff, setIsHandedOff] = useState(false)
@@ -98,9 +102,11 @@ export function useScrollCards({ originRef, spring, lock, lockTransition, reduce
    // Если старт уже за концом, путь целиком проигрывается пружиной
    const rawProgress = useTransform(() => {
       const scroll = scrollY.get()
-      const from = startScroll.get()
+      const started = startScroll.get()
+      const floor = startFloor.get()
       const to = end.get()
       const isFrozen = reducedMotion === 'freeze' && !enabled.get()
+      const from = started !== null && floor !== null ? Math.max(started, floor) : started
       return from !== null && to !== null && !isFrozen ? clampProgress(scroll, Math.min(from, to), to) : 0
    })
    // Сглаженный прогресс: пружина догоняет скролл. При медленном скролле почти не отстаёт,
@@ -161,5 +167,5 @@ export function useScrollCards({ originRef, spring, lock, lockTransition, reduce
       handedOff.set(isHandedOff)
    }, [handedOff, isHandedOff])
 
-   return { isEnabled, enabled, start, end, lockScroll, progress, locked, isHandedOff, handedOff, handOff, finish }
+   return { isEnabled, enabled, start, end, lockScroll, startFloor, progress, locked, isHandedOff, handedOff, handOff, finish }
 }

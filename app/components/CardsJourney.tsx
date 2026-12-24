@@ -143,6 +143,14 @@ export default function CardsJourneyProvider({ children }: { children: ReactNode
          // Меряем элементы без transform (контейнер веера и пустой якорь), поэтому значения не зависят от анимации
          const originRect = origin.getBoundingClientRect()
          const targetRect = target.getBoundingClientRect()
+         // Размер карточки берём по якорю: он ровно с карточку и без отступов. Высота контейнера веера в Showcase
+         // включает его padding (pt-8), и с ней сворачивание сдвигало ведущую мимо центра
+         const cardSize = target.offsetWidth
+         // Центр карточки в Showcase — центр контентной области контейнера (карточки там центрированы по сетке),
+         // а не центр всего контейнера вместе с padding
+         const originStyle = getComputedStyle(origin)
+         const originContentTop = originRect.top + parseFloat(originStyle.paddingTop)
+         const originContentBottom = originRect.bottom - parseFloat(originStyle.paddingBottom)
          const viewportHeight = window.innerHeight
          const maxScroll = document.documentElement.scrollHeight - viewportHeight
          // Верх якоря в координатах документа
@@ -152,8 +160,8 @@ export default function CardsJourneyProvider({ children }: { children: ReactNode
          travelEnd.set(Math.max(1, Math.min(targetTop - viewportHeight * LANDING_VIEWPORT_POSITION, maxScroll)))
          metrics.set({
             dx: targetRect.left + targetRect.width / 2 - (originRect.left + originRect.width / 2),
-            dy: targetRect.top + targetRect.height / 2 - (originRect.top + originRect.height / 2),
-            cardSize: originRect.height,
+            dy: targetRect.top + targetRect.height / 2 - (originContentTop + originContentBottom) / 2,
+            cardSize,
          })
       }
 

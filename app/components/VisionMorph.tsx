@@ -34,10 +34,12 @@ const MORPH_SPAN = 1 - (LADDER_SLOTS_COUNT - 1) * MORPH_STAGGER
 const MORPH_SPRING: SpringOptions = { stiffness: 28, damping: 10.5, restDelta: 0.0005 }
 const LOCK_TRANSITION: Transition = { type: 'spring', visualDuration: 1.7, bounce: 0 }
 const LADDER_RETURN_TRANSITION: Transition = { duration: 0.5, ease: 'easeOut' }
+// Карточки трогаются из «лесенки» не раньше, чем верх окна карточек панели поднимется до этой доли высоты экрана
+const MORPH_START_VIEWPORT_POSITION = 0.6
 // Перестроение заканчивается, когда центр окна карточек панели в центре экрана
 const MORPH_END_VIEWPORT_POSITION = 0.5
-// Как только верх окна карточек поднялся до этой доли высоты экрана, перестроение необратимо
-const LOCK_VIEWPORT_POSITION = 0.7
+// Доля пути по скроллу (от старта до конца), после которой перестроение необратимо
+const LOCK_PATH_SHARE = 0.4
 // Прогресс, после которого карточки считаются уехавшими из «лесенки» (прячем баббл)
 const LEAVE_THRESHOLD = 0.01
 // Летящие карточки лежат над панелью OurVision (она позже в DOM), но под бабблами (z-20)
@@ -142,6 +144,7 @@ export default function VisionMorphProvider({ children }: { children: ReactNode 
       start,
       end: morphEnd,
       lockScroll,
+      startFloor,
       progress: morph,
       isHandedOff,
       handedOff,
@@ -190,9 +193,12 @@ export default function VisionMorphProvider({ children }: { children: ReactNode 
       const windowCenter = windowTop + windowRect.height / 2
       // Не дальше максимально возможного скролла — иначе на короткой странице перестроение никогда бы не закончилось
       const toScroll = (scroll: number) => Math.max(1, Math.min(scroll, maxScroll))
-      morphEnd.set(toScroll(windowCenter - viewportHeight * MORPH_END_VIEWPORT_POSITION))
-      lockScroll.set(toScroll(windowTop - viewportHeight * LOCK_VIEWPORT_POSITION))
-   }, [ladderRef, lockScroll, morphEnd, shifts])
+      const endScroll = toScroll(windowCenter - viewportHeight * MORPH_END_VIEWPORT_POSITION)
+      const floorScroll = Math.min(toScroll(windowTop - viewportHeight * MORPH_START_VIEWPORT_POSITION), endScroll)
+      startFloor.set(floorScroll)
+      morphEnd.set(endScroll)
+      lockScroll.set(floorScroll + (endScroll - floorScroll) * LOCK_PATH_SHARE)
+   }, [ladderRef, lockScroll, morphEnd, shifts, startFloor])
 
    useRelayout(measure)
 
@@ -204,12 +210,11 @@ export default function VisionMorphProvider({ children }: { children: ReactNode 
       [measure]
    )
 
-   // Страница открылась на OurVision: перестроение в сетку уже за точкой фиксации (верх окна карточек выше
-   // LOCK_VIEWPORT_POSITION). Перестроение веер → «лесенка» выше экрана никто не увидит, поэтому оно заканчивается
+   // Страница открылась на OurVision: перестроение в сетку уже за точкой фиксации. Перестроение веер → «лесенка» выше экрана никто не увидит, поэтому оно заканчивается
    // мгновенно, и карточки сразу едут из «лесенки» в сетку (start ниже сразу фиксирует и доводит перестроение)
    useAfterScrollRestore(() => {
-      const cardsWindow = windowRef.current
-      if (cardsWindow && cardsWindow.getBoundingClientRect().top <= window.innerHeight * LOCK_VIEWPORT_POSITION) finishMorph()
+      const lockAt = lockScroll.get()
+      if (lockAt !== null && window.scrollY >= lockAt) finishMorph()
    })
 
    // «Лесенка» собрана своими карточками — с этого scrollY отсчитывается путь в панель
